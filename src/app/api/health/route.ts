@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { buildHealthPayload } from "@/lib/health";
 
+// Always run at request time: a health check must never be prerendered.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   let databaseUp = false;
   try {
