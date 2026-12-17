@@ -1,36 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Barbershop booking system
 
-## Getting Started
+A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers. The full plan is in [docs/plan.md](docs/plan.md).
 
-First, run the development server:
+**Status:** step 1 of 9 (setup and a blank deployed page). No booking features yet.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Stack
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Next.js (App Router) with TypeScript, Tailwind CSS, Zod, PostgreSQL on Neon with Drizzle ORM, Vitest, Playwright, GitHub Actions and Vercel.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local setup on Windows
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+You need Node.js 24 or newer, Git, and a free [Neon](https://neon.tech) project.
 
-## Learn More
+1. Install pnpm, then open a new PowerShell window:
 
-To learn more about Next.js, take a look at the following resources:
+   ```powershell
+   npm install -g pnpm
+   pnpm -v
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+2. Clone the repository and install dependencies:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```powershell
+   git clone <your-repository-url> barbershop
+   cd barbershop
+   pnpm install
+   ```
 
-## Deploy on Vercel
+3. Create your environment file from the template:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. Open `.env.local` and replace the placeholders with your Neon connection strings:
+
+   - `DATABASE_URL`: the pooled connection (the host contains `-pooler`). The app uses it.
+   - `DATABASE_URL_UNPOOLED`: the direct connection. Migrations use it.
+
+   `.env.local` is git-ignored. Never commit it.
+
+5. Install the browser that the end-to-end tests use (once):
+
+   ```powershell
+   pnpm exec playwright install chromium
+   ```
+
+6. Start the app:
+
+   ```powershell
+   pnpm dev
+   ```
+
+   Open http://localhost:3000. You should see "The app is running."
+   Open http://localhost:3000/api/health. You should see `{"status":"ok","database":"up",...}`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build`, `pnpm start` | Production build and server |
+| `pnpm lint` | Run ESLint |
+| `pnpm typecheck` | Type check the project |
+| `pnpm test` | Run unit tests (Vitest) |
+| `pnpm test:e2e` | Run the smoke test (Playwright) |
+| `pnpm db:generate` | Create a migration from `src/db/schema.ts` |
+| `pnpm db:migrate` | Apply migrations to the database |
+
+## Database changes
+
+Change the database only through Drizzle migrations: edit `src/db/schema.ts`, run `pnpm db:generate`, review the SQL file in `drizzle/`, then run `pnpm db:migrate`. Do not edit tables by hand in the Neon console.
+
+## Continuous integration
+
+GitHub Actions runs lint, type check, unit tests and the smoke test on every push and pull request. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
+
+## Troubleshooting
+
+- **`pnpm` is not recognized:** close and reopen PowerShell after installing it.
+- **`/api/health` returns 503:** the database cannot be reached. Check `DATABASE_URL` in `.env.local` and that your Neon project is active.
+- **PowerShell prints a red error after a pnpm command:** if the exit code is 0 it is harmless. PowerShell shows pnpm's normal output as an error.
