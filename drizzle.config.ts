@@ -1,4 +1,4 @@
-﻿import { defineConfig } from "drizzle-kit";
+import { defineConfig } from "drizzle-kit";
 
 // Migrations use the direct (unpooled) connection: pooled PgBouncer
 // connections do not support everything migrations need.
