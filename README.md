@@ -1,0 +1,83 @@
+# Barbershop booking system
+
+A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers. The full plan is in [docs/plan.md](docs/plan.md).
+
+**Status:** step 1 of 9 (setup and a blank deployed page). No booking features yet.
+
+## Stack
+
+Next.js (App Router) with TypeScript, Tailwind CSS, Zod, PostgreSQL on Neon with Drizzle ORM, Vitest, Playwright, GitHub Actions and Vercel.
+
+## Local setup on Windows
+
+You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
+
+1. Install pnpm, then open a new PowerShell window:
+
+   ```powershell
+   npm install -g pnpm
+   pnpm -v
+   ```
+
+2. Clone the repository and install dependencies:
+
+   ```powershell
+   git clone <your-repository-url> barbershop
+   cd barbershop
+   pnpm install
+   ```
+
+3. Create your environment file from the template:
+
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+
+4. Open `.env.local` and replace the placeholders with your Neon connection strings:
+
+   - `DATABASE_URL`: the pooled connection (the host contains `-pooler`). The app uses it.
+   - `DATABASE_URL_UNPOOLED`: the direct connection. Migrations use it.
+
+   `.env.local` is git-ignored. Never commit it.
+
+5. Install the browser that the end-to-end tests use (once):
+
+   ```powershell
+   pnpm exec playwright install chromium
+   ```
+
+6. Start the app:
+
+   ```powershell
+   pnpm dev
+   ```
+
+   Open http://localhost:3000. You should see "The app is running."
+   Open http://localhost:3000/api/health. You should see `{"status":"ok","database":"up",...}`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build`, `pnpm start` | Production build and server |
+| `pnpm lint` | Run ESLint |
+| `pnpm typecheck` | Type check the project |
+| `pnpm test` | Run unit tests (Vitest) |
+| `pnpm test:e2e` | Run the smoke test (Playwright) |
+| `pnpm db:generate` | Create a migration from `src/db/schema.ts` |
+| `pnpm db:migrate` | Apply migrations to the database |
+
+## Database changes
+
+Change the database only through Drizzle migrations: edit `src/db/schema.ts`, run `pnpm db:generate`, review the SQL file in `drizzle/`, then run `pnpm db:migrate`. Do not edit tables by hand in the Neon console.
+
+## Continuous integration
+
+GitHub Actions runs lint, type check, unit tests and the smoke test on every push and pull request. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
+
+## Troubleshooting
+
+- **`pnpm` is not recognized:** close and reopen PowerShell after installing it.
+- **`/api/health` returns 503:** the database cannot be reached. Check `DATABASE_URL` in `.env.local` and that your Neon project is active.
+- **PowerShell prints a red error after a pnpm command:** if the exit code is 0 it is harmless. PowerShell shows pnpm's normal output as an error.
