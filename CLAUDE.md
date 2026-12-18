@@ -51,8 +51,15 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 
 CI runs lint, type check, unit tests and the e2e test on every push and pull request. Run the same four locally before committing.
 
+## Pull requests
+
+- One branch and one PR per build step, branched from `development`, with the PR opened into `development`.
+- `development` is the test environment. Production is `master`, updated only by a PR from `development` after testing there.
+- Never commit straight to `master` or `development`.
+- Wait for CI to pass and read the CodeRabbit comments before merging.
+
 ## Git
 
-- Small commits with clear messages. Work on the `development` branch.
+- Small commits with clear messages.
 - Line endings are LF (`.gitattributes`).
 - Write files with the Write or Edit tools, not PowerShell `Set-Content -Encoding utf8`, which adds a BOM that breaks JSON parsing.
