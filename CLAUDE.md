@@ -49,7 +49,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - `pnpm db:generate`: create a migration from `src/db/schema.ts`
 - `pnpm db:migrate`: apply migrations using `DATABASE_URL_UNPOOLED`
 
-CI runs lint, type check, unit tests and the e2e test on every push and pull request. Run the same four locally before committing.
+CI runs lint, type check, unit tests and the e2e test on pushes to `development` and `master`, and on pull requests into them. Run the same four locally before committing.
 
 ## Pull requests
 
