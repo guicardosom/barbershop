@@ -74,7 +74,7 @@ Change the database only through Drizzle migrations: edit `src/db/schema.ts`, ru
 
 ## Continuous integration
 
-GitHub Actions runs lint, type check, unit tests and the smoke test on every push and pull request. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
+GitHub Actions runs lint, type check, unit tests and the smoke test on pushes to `development` and `master`, and on pull requests into them. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
 
 ## Troubleshooting
 
