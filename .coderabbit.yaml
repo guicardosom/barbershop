@@ -4,6 +4,11 @@ language: en-US
 reviews:
   profile: chill
 
+  # The default branch (master) is always reviewed; this adds development.
+  auto_review:
+    base_branches:
+      - "^development$"
+
   # CodeRabbit already skips lockfiles by default; listed here to be explicit.
   # Migration SQL in drizzle/ is still reviewed.
   path_filters:

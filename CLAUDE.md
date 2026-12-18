@@ -53,8 +53,9 @@ CI runs lint, type check, unit tests and the e2e test on every push and pull req
 
 ## Pull requests
 
-- One branch and one PR per build step, branched from `master` and merged back into `master`.
-- Never commit straight to `master` (the main branch).
+- One branch and one PR per build step, branched from `development`, with the PR opened into `development`.
+- `development` is the test environment. Production is `master`, updated only by a PR from `development` after testing there.
+- Never commit straight to `master` or `development`.
 - Wait for CI to pass and read the CodeRabbit comments before merging.
 
 ## Git
