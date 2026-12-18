@@ -10,9 +10,11 @@
         "typecheck": "next typegen && tsc --noEmit",
         "test": "vitest run",
         "test:watch": "vitest",
+        "test:db": "node --env-file-if-exists=.env.test node_modules/vitest/vitest.mjs run --config vitest.db.config.mts",
         "test:e2e": "playwright test",
         "db:generate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs generate",
-        "db:migrate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate"
+        "db:migrate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate",
+        "db:seed": "node --env-file=.env.local src/db/seed.ts"
     },
     "dependencies": {
         "@neon/config": "^1.16.0",
