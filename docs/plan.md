@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 17, 2026
+Last updated: Dec 18, 2026
 
 ## Goal and users
 
@@ -103,9 +103,29 @@ The stack is TypeScript end to end, in one repository, so one language covers th
 | WorkingHours  | barber, weekday, start, end                                        |
 | TimeOff       | barber, start, end, reason                                         |
 | Customer      | name, email, phone                                                 |
-| Appointment   | barber, service, customer, start, end, status, price, manage token |
+| Appointment   | barber, service, customer (optional), walk-in name, source, start, end, status, price, manage token hash |
 
 A PostgreSQL exclusion constraint on barber and time range enforces F4 in the database. It goes in as a hand-written SQL migration, since the ORM does not generate it.
+
+### Data model decisions
+
+Decided before building step 2.
+
+- **Time.** Instants (appointments, time off) are stored as `timestamptz` in UTC. Working hours are shop-local wall-clock times (`time`, meaning America/Toronto), so "9 am" stays 9 am across daylight saving. Step 3 converts them to UTC for each date.
+- **Weekdays** use Luxon's convention: 1 to 7, Monday = 1. Never 0 to 6.
+- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table.
+- **Appointment status:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
+- **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
+- **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
+- **Time off** is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction. A booking and time off created at the same moment can still both succeed. This small race is accepted for the demo. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
+- **Manage token:** at least 32 random bytes, sent only in the customer's link. The database stores only its SHA-256 hash, with a unique index, so a database leak cannot be used to change bookings.
+- **Customers:** one row per booking, with an index on lowercased email. Rows are never matched or overwritten by email. Revisit in version 2.
+- **Money** is stored in integer cents. An appointment copies the price and end time when it is booked, so later edits to a service do not change existing bookings.
+- **Keys and history:** UUID primary keys (`gen_random_uuid()`), `created_at` and `updated_at` on every table. Foreign keys restrict deletes; services and barbers are deactivated, never deleted.
+- **Linked user:** `barbers.user_id` is a nullable text column. Its foreign key to the login tables is added in step 6.
+- **Later steps:** email retry and reminder fields are added in step 5.
+- **Migrations** run only against the Neon `development` branch from a computer. The Neon default branch, `production`, gets them only after testing.
+- **Tests** that need a database use a local or CI Postgres 18 through `TEST_DATABASE_URL` only, and refuse any host other than localhost. See `docs/testing.md`.
 
 ## Build order and decisions
 
