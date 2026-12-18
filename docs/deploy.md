@@ -66,7 +66,7 @@ If you add or change an environment variable after the first deploy, redeploy fo
 
 ## 5. Check these settings once
 
-- **Node.js version:** Project **Settings**, **General**, **Node.js Version**. Pick **24.x** to match CI.
+- **Node.js version:** Project **Settings**, **General**, **Node.js Version**. Use **26.x** to match CI and `engines` in `package.json`.
 - **Production branch:** Project **Settings**, **Git**. It should be `master`.
 - **Deployment protection:** on the free plan, Vercel may protect preview URLs behind a login. That is expected. The production URL is public.
 

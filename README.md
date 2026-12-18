@@ -10,7 +10,7 @@ Next.js (App Router) with TypeScript, Tailwind CSS, Zod, PostgreSQL on Neon with
 
 ## Local setup on Windows
 
-You need Node.js 24 or newer, Git, and a free [Neon](https://neon.tech) project.
+You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 
 1. Install pnpm, then open a new PowerShell window:
 
