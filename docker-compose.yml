@@ -1,0 +1,21 @@
+# Local database for integration tests only. Never used by the app.
+# Matches the Neon project's Postgres major version (18).
+# Data lives in memory (tmpfs) and is gone when the container stops.
+# See docs/testing.md.
+services:
+  test-db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: barbershop_test
+    ports:
+      # Non-default host port, bound to this computer only.
+      - "127.0.0.1:54329:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d barbershop_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
