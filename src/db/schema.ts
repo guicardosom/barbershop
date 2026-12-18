@@ -85,8 +85,11 @@ export const barberServices = pgTable(
   ],
 );
 
-// Shop-local wall-clock hours (America/Toronto). Several rows on one weekday
-// make breaks: 09:00-12:00 and 13:00-18:00 leave a lunch gap.
+// Shop-local wall-clock hours (America/Toronto), on purpose: "9 am" must stay
+// 9 am across daylight saving (docs/plan.md, Time). Step 3 converts them to UTC
+// per date; instants elsewhere are timestamptz in UTC.
+// Several rows on one weekday make breaks: 09:00-12:00 and 13:00-18:00 leave
+// a lunch gap.
 // Weekday follows Luxon: 1 = Monday ... 7 = Sunday.
 export const workingHours = pgTable(
   "working_hours",

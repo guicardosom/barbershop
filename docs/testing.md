@@ -37,6 +37,8 @@ The database listens on `localhost:54329`, a non-default port, so it does not cl
 
 Each test run drops the schema, applies every migration in `drizzle/` from scratch, and empties the tables before each test. That also proves the migrations work on a fresh database.
 
+Run one `pnpm test:db` at a time against a database. Two runs at once would reset each other's schema and data and fail at random.
+
 ### What the safety guard refuses
 
 `src/db/test-db-guard.ts` checks `TEST_DATABASE_URL` before any test connects. It reads only `TEST_DATABASE_URL`, never `DATABASE_URL` or `DATABASE_URL_UNPOOLED`. It stops the tests with a clear error when:
