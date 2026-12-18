@@ -1,2 +1,183 @@
-// Tables are added in step 2 (data model). Empty on purpose for step 1.
-export {};
+// Data model for step 2. Decisions are recorded in docs/plan.md
+// ("Data model decisions").
+//
+// The double-booking rule (exclusion constraint on barber and time range)
+// is not here: Drizzle cannot express it, so it lives in the hand-written
+// migration drizzle/0001_appointments_no_overlap.sql.
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  time,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const appointmentStatus = pgEnum("appointment_status", [
+  "booked",
+  "cancelled",
+  "completed",
+  "no_show",
+]);
+
+export const appointmentSource = pgEnum("appointment_source", [
+  "online",
+  "walk_in",
+]);
+
+// Shared columns. Instants are always timestamptz (stored as UTC).
+const id = () => uuid("id").primaryKey().defaultRandom();
+const instant = (name: string) => timestamp(name, { withTimezone: true });
+const timestamps = () => ({
+  createdAt: instant("created_at").notNull().defaultNow(),
+  updatedAt: instant("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const services = pgTable(
+  "services",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    durationMinutes: integer("duration_minutes").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    active: boolean("active").notNull().default(true),
+    ...timestamps(),
+  },
+  (t) => [
+    check("services_duration_positive", sql`${t.durationMinutes} > 0`),
+    check("services_price_not_negative", sql`${t.priceCents} >= 0`),
+  ],
+);
+
+export const barbers = pgTable("barbers", {
+  id: id(),
+  name: text("name").notNull(),
+  // Login user id. Its foreign key is added in step 6 (Better Auth).
+  userId: text("user_id"),
+  active: boolean("active").notNull().default(true),
+  ...timestamps(),
+});
+
+export const barberServices = pgTable(
+  "barber_services",
+  {
+    barberId: uuid("barber_id")
+      .notNull()
+      .references(() => barbers.id, { onDelete: "restrict" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "restrict" }),
+    ...timestamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.barberId, t.serviceId] }),
+    index("barber_services_service_idx").on(t.serviceId),
+  ],
+);
+
+// Shop-local wall-clock hours (America/Toronto). Several rows on one weekday
+// make breaks: 09:00-12:00 and 13:00-18:00 leave a lunch gap.
+// Weekday follows Luxon: 1 = Monday ... 7 = Sunday.
+export const workingHours = pgTable(
+  "working_hours",
+  {
+    id: id(),
+    barberId: uuid("barber_id")
+      .notNull()
+      .references(() => barbers.id, { onDelete: "restrict" }),
+    weekday: smallint("weekday").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    check("working_hours_weekday_range", sql`${t.weekday} BETWEEN 1 AND 7`),
+    check("working_hours_start_before_end", sql`${t.startTime} < ${t.endTime}`),
+    index("working_hours_barber_weekday_idx").on(t.barberId, t.weekday),
+  ],
+);
+
+export const timeOff = pgTable(
+  "time_off",
+  {
+    id: id(),
+    barberId: uuid("barber_id")
+      .notNull()
+      .references(() => barbers.id, { onDelete: "restrict" }),
+    startsAt: instant("starts_at").notNull(),
+    endsAt: instant("ends_at").notNull(),
+    reason: text("reason"),
+    ...timestamps(),
+  },
+  (t) => [
+    check("time_off_start_before_end", sql`${t.startsAt} < ${t.endsAt}`),
+    index("time_off_barber_starts_idx").on(t.barberId, t.startsAt),
+  ],
+);
+
+// One row per booking. Never matched or overwritten by email (see plan).
+export const customers = pgTable(
+  "customers",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    ...timestamps(),
+  },
+  (t) => [index("customers_email_lower_idx").on(sql`lower(${t.email})`)],
+);
+
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: id(),
+    barberId: uuid("barber_id")
+      .notNull()
+      .references(() => barbers.id, { onDelete: "restrict" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "restrict" }),
+    // Required for online bookings, optional for walk-ins (check below).
+    customerId: uuid("customer_id").references(() => customers.id, {
+      onDelete: "restrict",
+    }),
+    walkInName: text("walk_in_name"),
+    source: appointmentSource("source").notNull(),
+    status: appointmentStatus("status").notNull().default("booked"),
+    startsAt: instant("starts_at").notNull(),
+    endsAt: instant("ends_at").notNull(),
+    // Copied from the service at booking time.
+    priceCents: integer("price_cents").notNull(),
+    // SHA-256 hex of the customer's manage token (32+ random bytes).
+    // The token itself is never stored. Walk-ins have none.
+    manageTokenHash: text("manage_token_hash").unique(
+      "appointments_manage_token_hash_key",
+    ),
+    ...timestamps(),
+  },
+  (t) => [
+    check("appointments_start_before_end", sql`${t.startsAt} < ${t.endsAt}`),
+    check("appointments_price_not_negative", sql`${t.priceCents} >= 0`),
+    check(
+      "appointments_online_has_customer",
+      sql`${t.source} = 'walk_in' OR ${t.customerId} IS NOT NULL`,
+    ),
+    check(
+      "appointments_manage_token_hash_format",
+      sql`${t.manageTokenHash} IS NULL OR ${t.manageTokenHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
+    index("appointments_customer_idx").on(t.customerId),
+  ],
+);
