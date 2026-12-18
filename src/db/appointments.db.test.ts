@@ -11,6 +11,7 @@ import {
 
 const EXCLUSION_VIOLATION = "23P01";
 const CHECK_VIOLATION = "23514";
+const DEADLOCK_DETECTED = "40P01";
 
 const { pool, db } = createTestDb();
 
@@ -74,19 +75,31 @@ async function insertError(values: typeof appointments.$inferInsert) {
   }
 }
 
+// Two concurrent inserts can each wait on the other's uncommitted overlapping
+// row, and Postgres then aborts one with a deadlock instead of an exclusion
+// violation. Retrying it lets it see the committed row and fail with 23P01.
+async function insertRetryingDeadlocks(
+  values: typeof appointments.$inferInsert,
+  maxAttempts = 5,
+) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.insert(appointments).values(values);
+    } catch (error) {
+      if (pgErrorCode(error) !== DEADLOCK_DETECTED || attempt >= maxAttempts) {
+        throw error;
+      }
+    }
+  }
+}
+
 describe("appointments double-booking rule", () => {
   it("lets exactly one of many simultaneous overlapping bookings win", async () => {
     const attempts = Array.from({ length: 10 }, (_, i) =>
       // Different but overlapping ranges around 15:00 UTC.
-      db
-        .insert(appointments)
-        .values(
-          booking(
-            barberA,
-            `2027-03-10T15:0${i}:00Z`,
-            `2027-03-10T15:3${i}:00Z`,
-          ),
-        ),
+      insertRetryingDeadlocks(
+        booking(barberA, `2027-03-10T15:0${i}:00Z`, `2027-03-10T15:3${i}:00Z`),
+      ),
     );
 
     const results = await Promise.allSettled(attempts);
