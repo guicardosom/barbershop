@@ -33,27 +33,79 @@ Manual steps for step 1. The repository already has a remote:
    - Framework Preset: **Next.js** (detected automatically)
    - Root Directory: `./`
    - Install, build and output settings: the defaults. Vercel detects pnpm from `pnpm-lock.yaml`.
-5. Do **not** click Deploy yet. Open **Environment Variables** on the same screen and add the variable in the next section.
+5. Do **not** click Deploy yet. Open **Environment Variables** on the same screen and add the variables in the next section.
 
-## 3. Set the environment variables on Vercel
+## 3. Set up the databases and environment variables
 
-Add one variable:
+The Neon project has two database branches, so testing never touches production data:
 
-| Name | Value | Environments |
+| Neon branch | Used by |
+| --- | --- |
+| `production` (default) | The production site, deployed from `master` |
+| `development` | Your computer and Vercel preview deployments, including the `development` git branch |
+
+The `development` database branch was created from `production` and has no expiry date. If you ever recreate it, check that it has no expiry: `neon.ts` gives new branches created with `neon checkout` a 7-day lifetime.
+
+### On Vercel
+
+Add `DATABASE_URL` twice, once for each database:
+
+| Name | Value | Environment |
 | --- | --- | --- |
-| `DATABASE_URL` | The pooled Neon connection string (host contains `-pooler`) | Production and Preview |
+| `DATABASE_URL` | Pooled connection string of the `production` branch | Production only |
+| `DATABASE_URL` | Pooled connection string of the `development` branch | Preview only |
 
 Steps:
 
-1. Type `DATABASE_URL` as the name.
-2. Paste the pooled connection string from your Neon dashboard (or from your own `.env.local`) as the value.
-3. Keep Production and Preview ticked. Turn on **Sensitive** if the option is shown.
-4. Click **Add**.
+1. In the Neon dashboard, choose the database branch, click **Connect**, and copy the pooled connection string (the host contains `-pooler`).
+2. In Vercel, add a variable named `DATABASE_URL`, paste the string, and tick only the matching environment. Turn on **Sensitive** if the option is shown.
+3. Repeat for the other database branch.
+
+If `DATABASE_URL` already exists with both Production and Preview ticked, edit it and untick Preview before adding the second one.
+
+Use Vercel's **Preview** environment for the `development` git branch. Vercel's **Development** environment is something else: it only supplies `vercel dev` and `vercel env pull` on your computer, and no deployment reads it.
+
+### On your computer
+
+`.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct). `pnpm dev` and `pnpm db:migrate` therefore use the development database.
+
+### Applying migrations to production
+
+`pnpm db:migrate` only changes the database it is pointed at, and deploying does not run migrations. After a migration has been tested on `development`, apply it to `production` before merging the pull request into `master`:
+
+1. Set the string for this terminal only. The prompt hides what you paste (right-click to paste), and the string stays out of your command history:
+
+   ```powershell
+   $secure = Read-Host "Production direct connection string" -AsSecureString
+   $env:DATABASE_URL_UNPOOLED = [System.Net.NetworkCredential]::new('', $secure).Password
+   Remove-Variable secure
+   ```
+
+2. Check the target. The host must be the one Neon shows for the `production` branch, and not pooled:
+
+   ```powershell
+   pnpm db:target
+   ```
+
+3. Migrate, only if the host is right:
+
+   ```powershell
+   pnpm db:migrate
+   ```
+
+4. Always clear the variable, even if a step failed, so later commands go back to the development database:
+
+   ```powershell
+   Remove-Item Env:DATABASE_URL_UNPOOLED
+   ```
+
+A variable set in the terminal takes priority over `.env.local`, so this run goes to production. If the value is empty, what happens depends on the PowerShell version: Windows PowerShell 5.1 removes the variable, so `.env.local` (development) is used instead, while newer versions may keep it empty, which makes `pnpm db:target` stop with "not set". Step 2 catches both.
+
+Because the old code is still live while this runs, a migration must not break it. Remove or rename columns in a later release, after no code uses them.
 
 Notes:
 
 - **`DATABASE_URL_UNPOOLED` is not needed on Vercel.** Only `drizzle-kit` migrations use it, and you run those from your own computer. Leaving it out means a leaked deployment cannot run migrations.
-- **Preview deployments share the same database** as production, because they use the same `DATABASE_URL`. That is fine for step 1. Later, when there are real tables, create a Neon branch for previews.
 - Never paste real connection strings into GitHub, an issue or a chat. If one leaks, reset the password in Neon and update Vercel and `.env.local`.
 
 ## 4. Deploy and check

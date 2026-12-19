@@ -26,6 +26,7 @@ node_modules/
 # env files: ignore real ones, keep the placeholder template
 .env*
 !.env.example
+!.env.test.example
 
 # vercel
 .vercel

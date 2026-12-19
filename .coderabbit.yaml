@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: chill
+
+  # The default branch (master) is always reviewed; this adds development.
+  auto_review:
+    base_branches:
+      - "^development$"
+
+  # CodeRabbit already skips lockfiles by default; listed here to be explicit.
+  # Migration SQL in drizzle/ is still reviewed.
+  path_filters:
+    - "!pnpm-lock.yaml"
+    - "!next-env.d.ts"
+    - "!drizzle/meta/**"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Flag real secrets or connection strings in any file, including docs,
+        tests and CI workflows. Obvious placeholders (such as those in
+        .env.example and the CI workflow) are fine. Never repeat a secret
+        value in a comment.
+    - path: "src/**/*.{ts,tsx}"
+      instructions: |
+        Flag any caching of availability or appointment data, including
+        `use cache`, `cacheLife` and caching in a caller of the query. This
+        data must always be read fresh.
+
+        Flag route segment configs (`dynamic`, `revalidate`, `fetchCache`).
+        Cache Components is enabled and does not allow them.
+    - path: "{src,drizzle}/**/*.{ts,tsx,sql}"
+      instructions: |
+        Flag times that are not stored in UTC, such as `timestamp` columns
+        without a time zone or shop local time (America/Toronto) written to
+        the database. Converting to local time for display is correct.
+
+        Exception: `working_hours.start_time` and `end_time` are `time`
+        columns holding shop-local wall-clock hours on purpose, so "9 am"
+        stays 9 am across daylight saving (docs/plan.md, Time). Do not flag
+        them or the seed values written to them.
+    - path: "**/*.{ts,tsx,js,mjs,sql,json,yml,yaml,md}"
+      instructions: |
+        Flag database schema changes made outside Drizzle migrations: DDL run
+        from application code, scripts or CI, `drizzle-kit push`, or
+        documented manual changes in the Neon console. Changes go through
+        `src/db/schema.ts`, `pnpm db:generate` and `pnpm db:migrate`.
+        Hand-written SQL migrations inside `drizzle/` are allowed.
+
+        Exception: `resetAndMigrate` in `src/db/test-db.ts` may drop and
+        recreate schemas. It only reaches the local throwaway test database
+        allowed by `src/db/test-db-guard.ts`, and the tables it gets still come
+        only from the Drizzle migrations.

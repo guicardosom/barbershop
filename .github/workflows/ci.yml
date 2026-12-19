@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: [development, master]
   pull_request:
+    branches: [development, master]
 
 permissions:
   contents: read
@@ -19,6 +21,22 @@ jobs:
       # Placeholder only. CI never needs a real database or secret.
       DATABASE_URL: postgresql://user:password@localhost:5432/placeholder
       DATABASE_URL_UNPOOLED: postgresql://user:password@localhost:5432/placeholder
+    services:
+      # Throwaway database for `pnpm test:db`. Same major version as Neon.
+      # Mapped to the runner's localhost, which the test guard allows.
+      test-db:
+        image: postgres:18
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: barbershop_test
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d barbershop_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
 
@@ -40,6 +58,11 @@ jobs:
 
       - name: Unit tests
         run: pnpm test
+
+      - name: Database tests
+        run: pnpm test:db
+        env:
+          TEST_DATABASE_URL: postgresql://test:test@localhost:54329/barbershop_test
 
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
