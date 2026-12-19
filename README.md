@@ -64,9 +64,11 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 | `pnpm lint` | Run ESLint |
 | `pnpm typecheck` | Type check the project |
 | `pnpm test` | Run unit tests (Vitest) |
+| `pnpm test:db` | Run database tests (needs Docker, see [docs/testing.md](docs/testing.md)) |
 | `pnpm test:e2e` | Run the smoke test (Playwright) |
 | `pnpm db:generate` | Create a migration from `src/db/schema.ts` |
 | `pnpm db:migrate` | Apply migrations to the database |
+| `pnpm db:target` | Show which database host `db:migrate` would change |
 
 ## Database changes
 
@@ -74,7 +76,7 @@ Change the database only through Drizzle migrations: edit `src/db/schema.ts`, ru
 
 ## Continuous integration
 
-GitHub Actions runs lint, type check, unit tests and the smoke test on pushes to `development` and `master`, and on pull requests into them. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
+GitHub Actions runs lint, type check, unit tests, database tests (against a Postgres 18 service container) and the smoke test on pushes to `development` and `master`, and on pull requests into them. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
 
 ## Troubleshooting
 

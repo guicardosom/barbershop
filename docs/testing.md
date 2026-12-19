@@ -8,7 +8,7 @@ There are three kinds of tests:
 | `pnpm test:db`  | Database tests (`src/**/*.db.test.ts`)                | The local test database |
 | `pnpm test:e2e` | Playwright smoke tests                                | Nothing (starts the dev server) |
 
-CI runs all three on every push and pull request.
+CI runs all three only for pushes to `development` and `master`, and for pull requests into them.
 
 ## Database tests
 

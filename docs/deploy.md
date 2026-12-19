@@ -73,13 +73,33 @@ Use Vercel's **Preview** environment for the `development` git branch. Vercel's 
 
 `pnpm db:migrate` only changes the database it is pointed at, and deploying does not run migrations. After a migration has been tested on `development`, apply it to `production` before merging the pull request into `master`:
 
-```powershell
-$env:DATABASE_URL_UNPOOLED = Read-Host "Production direct connection string"
-pnpm db:migrate
-Remove-Item Env:DATABASE_URL_UNPOOLED
-```
+1. Set the string for this terminal only. The prompt hides what you paste (right-click to paste), and the string stays out of your command history:
 
-A variable set in the terminal takes priority over `.env.local`, so this run goes to production. `Read-Host` keeps the string out of your command history. Always run the last line, even if the migration fails, so later commands go back to the development database.
+   ```powershell
+   $secure = Read-Host "Production direct connection string" -AsSecureString
+   $env:DATABASE_URL_UNPOOLED = [System.Net.NetworkCredential]::new('', $secure).Password
+   Remove-Variable secure
+   ```
+
+2. Check the target. The host must be the one Neon shows for the `production` branch, and not pooled:
+
+   ```powershell
+   pnpm db:target
+   ```
+
+3. Migrate, only if the host is right:
+
+   ```powershell
+   pnpm db:migrate
+   ```
+
+4. Always clear the variable, even if a step failed, so later commands go back to the development database:
+
+   ```powershell
+   Remove-Item Env:DATABASE_URL_UNPOOLED
+   ```
+
+A variable set in the terminal takes priority over `.env.local`, so this run goes to production. If the value is empty, PowerShell removes the variable and `.env.local` (development) is used instead, which is why step 2 matters.
 
 Because the old code is still live while this runs, a migration must not break it. Remove or rename columns in a later release, after no code uses them.
 
