@@ -99,7 +99,7 @@ Use Vercel's **Preview** environment for the `development` git branch. Vercel's 
    Remove-Item Env:DATABASE_URL_UNPOOLED
    ```
 
-A variable set in the terminal takes priority over `.env.local`, so this run goes to production. If the value is empty, PowerShell removes the variable and `.env.local` (development) is used instead, which is why step 2 matters.
+A variable set in the terminal takes priority over `.env.local`, so this run goes to production. If the value is empty, what happens depends on the PowerShell version: Windows PowerShell 5.1 removes the variable, so `.env.local` (development) is used instead, while newer versions may keep it empty, which makes `pnpm db:target` stop with "not set". Step 2 catches both.
 
 Because the old code is still live while this runs, a migration must not break it. Remove or rename columns in a later release, after no code uses them.
 
