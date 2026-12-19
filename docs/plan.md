@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 18, 2026
+Last updated: Dec 19, 2026
 
 ## Goal and users
 
@@ -92,7 +92,7 @@ The stack is TypeScript end to end, in one repository, so one language covers th
 | Login                | Better Auth, email and password, for barbers and the owner                        |
 | Dates and time zones | Luxon                                                                             |
 | Scheduled work       | Vercel Cron, once a day: sends the next day’s reminders and retries failed emails |
-| Email                | An email service such as Resend                                                   |
+| Email                | Resend                                                                            |
 | Bot protection       | Cloudflare Turnstile and rate limits on the booking form                          |
 | Testing              | Vitest, Playwright                                                                |
 | Delivery             | GitHub Actions and Vercel (free plan, demo only)                                  |
@@ -121,7 +121,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Luxon.** Clear handling of America/Toronto and daylight saving. *Tradeoff:* an extra dependency. The built-in `Temporal` API could replace it once every target browser and runtime supports it.
 - **Resend.** A small API with a free plan, enough for demo email. *Tradeoff:* the free plan has daily and monthly limits, sending to customers needs a verified domain, and retries are our own job.
 - **Vercel Cron.** Scheduled work without another service. *Tradeoff:* the free plan runs a job only once a day at an approximate time, set in UTC, so the local send time moves with daylight saving and a failed email may wait a day for its retry.
-- **Cloudflare Turnstile and rate limits.** A free bot check that usually needs no puzzle from the customer. *Tradeoff:* booking depends on a third-party script, and rate limits on serverless functions need shared storage, not server memory.
+- **Cloudflare Turnstile and rate limits.** A free bot check that usually needs no puzzle from the customer. *Tradeoff:* booking depends on a third-party script, and rate limits on serverless functions need shared storage, not server memory, so the counts go in PostgreSQL, which adds database writes to each booking attempt.
 
 **Testing and delivery**
 
@@ -155,7 +155,7 @@ Decided before building step 2.
 - **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
 - **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
 - **Time off** is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction. A booking and time off created at the same moment can still both succeed. This small race is accepted for the demo. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
-- **Manage token:** at least 32 random bytes, sent only in the customer's link. The database stores only its SHA-256 hash, with a unique index, so a database leak cannot be used to change bookings.
+- **Manage token:** HMAC-SHA256 of the appointment ID, keyed with a server secret of at least 32 random bytes (`MANAGE_TOKEN_SECRET`). The database stores only the token's SHA-256 hash, with a unique index, so a database leak cannot be used to change bookings. Reminders and retried emails can rebuild the link from the ID. *Tradeoff:* someone with both the secret and an appointment ID could forge a link, and changing the secret means rewriting the stored hashes and breaks links already sent.
 - **Customers:** one row per booking, with an index on lowercased email. Rows are never matched or overwritten by email. Revisit in version 2.
 - **Money** is stored in integer cents. An appointment copies the price and end time when it is booked, so later edits to a service do not change existing bookings.
 - **Keys and history:** UUID primary keys (`gen_random_uuid()`), `created_at` and `updated_at` on every table. Foreign keys restrict deletes; services and barbers are deactivated, never deleted.
@@ -164,21 +164,41 @@ Decided before building step 2.
 - **Migrations** run only against the Neon `development` branch from a computer. The Neon default branch, `production`, gets them only after testing.
 - **Tests** that need a database use a local or CI Postgres 18 through `TEST_DATABASE_URL` only, and refuse any host other than localhost. See `docs/testing.md`.
 
+### Booking rules
+
+Decided before building step 3.
+
+- **Slot spacing:** slots start every 15 minutes, on the quarter hour.
+- **Booking window:** customers book at least 1 hour and at most 30 days ahead. Walk-ins are not limited by this.
+- **Any barber:** among the barbers who offer the service and are free, pick the one with the fewest appointments that day (cancelled ones not counted). Ties go by barber name.
+- **Reschedule:** updates the same appointment, so the private link stays the same. The new time follows the booking window. The price is kept unless the service changes.
+- **Repeat submits:** the booking form sends a one-time submission ID, stored unique on the appointment. A double tap or a retried request returns the first booking instead of a "slot taken" message or, with "any barber", a second booking.
+
+### Protection and privacy
+
+- **Bot check and rate limits** (step 4): Turnstile, plus counts kept in a PostgreSQL table. Client addresses are stored only as keyed hashes, and old rows are deleted.
+- **Error logging** (step 4): server errors are logged without personal data.
+- **Deletion on request** (step 8): the owner anonymizes the customer's details. Appointment rows stay, because foreign keys restrict deletes.
+- **Database role:** the app connects with a role that can read and write rows but cannot change the schema. Only migrations use the owner role, so a leaked app connection string cannot drop the tables or the overlap rule.
+
 ## Build order and decisions
 
 Build one working slice at a time and deploy early.
 
 1. Setup: repository, app, database, automated tests on GitHub, a blank page deployed
 2. Data model: tables, the double-booking rule, and seed data for the made-up shop
+
+Before step 3, in its own pull request: the limited database role for the app.
+
 3. Availability and booking logic, tested for double booking, time off and daylight saving, with no screens yet
    - Booking code handles both Postgres errors `23P01` (exclusion violation) and `40P01` (deadlock) and turns them into a "slot just taken" response, with a short retry for `40P01` first.
    - Never use `drizzle-kit push`. Schema changes go only through migration files.
    - `pnpm db:generate` produces no changes after the overlap migration, unless `schema.ts` was edited on purpose.
-4. Customer booking screens: guest booking, phone first (first demo)
-5. Emails: confirmation, the cancel and reschedule link, and the daily reminder
+4. Customer booking screens: guest booking, phone first, with the bot check, rate limits and error logging (first demo)
+5. Emails: confirmation, the cancel and reschedule link, and the daily reminder. Needs a domain verified in Resend first
 6. Staff login with barber and owner roles
 7. Barber day view: walk-ins, time off, marking visits done or no-show
-8. Owner management: services, barbers and working hours
+8. Owner management: services, barbers and working hours, and deleting customer details
 9. Final polish: accessibility check, README, screenshots, case study
 
 Each step ends with something working and deployed. Accessibility is checked on every screen as it is built.
@@ -205,13 +225,15 @@ This section is a thought exercise, not part of the plan: the stack above stays 
 
 - **Login.** A managed identity provider (for example Auth0, WorkOS or Amazon Cognito) instead of Better Auth in our database. It brings multi-factor login, single sign-on for chains, breach protection and compliance reports. *Tradeoff:* a fee that grows with users, less control over the login screens and data, and a hard migration if we leave.
 - **Many shops.** Every shop's rows would carry a tenant ID, enforced by PostgreSQL row-level security as well as by the app. *Tradeoff:* every query and test must account for tenants. A database per shop isolates better but is much harder to migrate and run.
+- **Booking rules per shop.** Slot spacing, booking window and the cancellation cut-off become shop settings instead of fixed values. *Tradeoff:* more combinations to build and test.
 - **Database.** A paid, highly available PostgreSQL (for example Amazon Aurora or a paid Neon plan) with standby copies, point-in-time recovery and tested restores. *Tradeoff:* higher cost and more setup.
 - **Hosting.** Containers on a major cloud (for example AWS), or an enterprise Vercel plan, chosen for uptime promises, private networking and data residency. *Tradeoff:* containers give control and steadier costs at scale, but need people to run them.
 - **API.** A separate, versioned API service once there are mobile apps or partner integrations. *Tradeoff:* more deployments and contracts to maintain. Until then, one Next.js app is still reasonable.
 - **Background jobs.** A queue with workers (for example Amazon SQS, or a service such as Inngest) instead of a daily cron, so emails retry within minutes and reminders go out in each shop's time zone. *Tradeoff:* jobs can run twice, so each one must be safe to repeat.
 - **Messaging.** A high-volume email provider and an SMS provider (for example Amazon SES and Twilio), with bounce handling and consent records. *Tradeoff:* cost per message and more rules to follow.
 - **Payments.** Stripe Connect, so each shop receives its own deposits and payouts. *Tradeoff:* onboarding, refunds and disputes become product work.
-- **Rate limits and bots.** A web application firewall plus a shared store such as Redis. *Tradeoff:* another service, and strict rules can block real customers.
+- **Secrets.** A secrets manager with scheduled rotation, and versioned keys for emailed links so a key can change without breaking links already sent. *Tradeoff:* more setup, and old keys must be kept until their links expire.
+- **Rate limits and bots.** A web application firewall, with counts in a store such as Redis instead of PostgreSQL. *Tradeoff:* another service, and strict rules can block real customers.
 - **Monitoring.** Central logs, metrics, tracing and on-call alerts (for example Datadog or Sentry), with personal data removed. *Tradeoff:* log volume gets expensive.
 - **Releases.** A staging environment, infrastructure as code (for example Terraform), feature flags and load tests. *Tradeoff:* safer releases, but a slower path for small changes.
 - **Privacy and compliance.** Audit logs, data export and deletion, retention rules, and audits such as SOC 2 to meet customer and legal requirements (PIPEDA, GDPR). *Tradeoff:* ongoing process work, not only code.
