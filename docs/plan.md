@@ -278,7 +278,7 @@ This section is a thought exercise, not part of the plan: the stack above stays 
 ### What would change
 
 - **Login.** A managed identity provider (for example Auth0, WorkOS or Amazon Cognito) instead of Better Auth in our database. It brings multi-factor login, single sign-on for chains, breach protection and compliance reports. *Tradeoff:* a fee that grows with users, less control over the login screens and data, and a hard migration if we leave.
-- **Many shops.** Every shop's rows would carry a tenant ID, enforced by PostgreSQL row-level security as well as by the app. *Tradeoff:* every query and test must account for tenants. A database per shop isolates better but is much harder to migrate and run.
+- **Many shops.** Every shop's rows would carry a tenant ID, enforced by PostgreSQL row-level security as well as by the app. Each shop would also have its own time zone, replacing the fixed America/Toronto. *Tradeoff:* every query and test must account for tenants. A database per shop isolates better but is much harder to migrate and run.
 - **Booking rules per shop.** Slot spacing, booking window and the cancellation cut-off become shop settings instead of fixed values. *Tradeoff:* more combinations to build and test.
 - **Database.** A paid, highly available PostgreSQL (for example Amazon Aurora or a paid Neon plan) with standby copies, point-in-time recovery and tested restores. *Tradeoff:* higher cost and more setup.
 - **Hosting.** Containers on a major cloud (for example AWS), or an enterprise Vercel plan, chosen for uptime promises, private networking and data residency. *Tradeoff:* containers give control and steadier costs at scale, but need people to run them.
