@@ -77,7 +77,7 @@ These targets set the quality bar for the demo.
 | Quality       | Automated tests for availability and double booking, run on every push                     |
 | Monitoring    | Error logging without personal data                                                        |
 
-## Tech stack and data model
+## Tech stack
 
 The stack is TypeScript end to end, in one repository, so one language covers the screens, the API and the tests.
 
@@ -94,6 +94,41 @@ The stack is TypeScript end to end, in one repository, so one language covers th
 | Bot protection       | Cloudflare Turnstile and rate limits on the booking form                          |
 | Testing              | Vitest, Playwright                                                                |
 | Delivery             | GitHub Actions and Vercel (free plan, demo only)                                  |
+
+### Why these technologies
+
+The choices favour a small demo that one person can build and run for free, while keeping the booking rules correct.
+
+**Language and app**
+
+- **TypeScript (strict).** One language and shared types for screens, server and tests. *Tradeoff:* it needs a type check step, and types do not validate data at run time, which is why Zod is also used.
+- **Next.js (App Router).** Screens and API live in one app that deploys to Vercel with little setup. *Tradeoff:* server and client rules and caching (Cache Components) take learning, APIs change between major versions, and a separate API service or a simpler single-page app would have fewer moving parts.
+- **Tailwind CSS.** Fast to build phone-first screens without naming and maintaining separate style sheets. *Tradeoff:* long class lists in the markup, and it gives no ready-made accessible components, so keyboard use, labels and contrast are our job.
+- **Zod.** One schema checks input in the form and again on the server, and provides the TypeScript type. *Tradeoff:* it adds code to the browser bundle, and schemas are kept separately from the database schema, so the two can drift.
+
+**Data**
+
+- **PostgreSQL.** Bookings are relational, and an exclusion constraint stops overlapping appointments even when two requests arrive together. MySQL and document databases have no direct equivalent. *Tradeoff:* the rule ties the app to PostgreSQL, and the app must turn a rejected insert into a clear "slot taken" message.
+- **Neon.** Hosted PostgreSQL with a free plan and database branches, so development and production stay separate. *Tradeoff:* an idle database on the free plan suspends, so the first request afterwards is slower, which can affect the 1 second slot target. Free limits on storage and compute apply.
+- **Drizzle ORM.** Typed queries that stay close to SQL, with migrations as SQL files that can be reviewed. *Tradeoff:* it is younger than Prisma and not yet at version 1.0, and the exclusion constraint has to be written by hand.
+- **node-postgres (`pg`).** The long-established PostgreSQL driver, which works the same against Neon and a local or CI database. *Tradeoff:* it needs a pooled connection when hosted on serverless functions, and unlike Neon's serverless driver it does not run over HTTP on edge runtimes.
+
+**Services**
+
+- **Better Auth.** Staff accounts live in our own database, with no charge per user. *Tradeoff:* we own the setup, security settings and upgrades, which a hosted service such as Clerk or Neon Auth would partly handle.
+- **Luxon.** Clear handling of America/Toronto and daylight saving. *Tradeoff:* an extra dependency. The built-in `Temporal` API could replace it once every target browser and runtime supports it.
+- **Resend.** A small API with a free plan, enough for demo email. *Tradeoff:* the free plan has daily and monthly limits, sending to customers needs a verified domain, and retries are our own job.
+- **Vercel Cron.** Scheduled work without another service. *Tradeoff:* the free plan runs a job only once a day at an approximate time, set in UTC, so the local send time moves with daylight saving and a failed email may wait a day for its retry.
+- **Cloudflare Turnstile and rate limits.** A free bot check that usually needs no puzzle from the customer. *Tradeoff:* booking depends on a third-party script, and rate limits on serverless functions need shared storage, not server memory.
+
+**Testing and delivery**
+
+- **Vitest.** Fast TypeScript tests with little configuration. *Tradeoff:* a shorter history than Jest, and database tests still need a real PostgreSQL.
+- **Playwright.** Tests the booking flow in real browser engines, including phone-sized screens. *Tradeoff:* slower than unit tests and more prone to flaky failures, so only key flows are covered.
+- **GitHub Actions.** Runs the checks next to the code on every push to the main branches and on pull requests into them. *Tradeoff:* the workflow is specific to GitHub.
+- **Vercel.** Built for Next.js, with a preview for each pull request. *Tradeoff:* the free plan is for non-commercial use, so a real shop would need a paid plan, and some features are harder to move to another host.
+
+## Data model
 
 | Table         | Key fields                                                         |
 |---------------|--------------------------------------------------------------------|
@@ -156,3 +191,26 @@ All version 1 decisions are made:
 - [x] No one-time codes: bot check and rate limits for guests, passwords for staff
 - [x] Drizzle for database access
 - [x] Better Auth for staff login
+
+## If this became a SaaS
+
+This section is a thought exercise, not part of the plan: the stack above stays as decided. It assumes a large company sells the product to many shops, with paying customers, uptime promises and several engineering teams. That changes the priority from low cost and simplicity to reliability, security and support.
+
+### What would change
+
+- **Login.** A managed identity provider (for example Auth0, WorkOS or Amazon Cognito) instead of Better Auth in our database. It brings multi-factor login, single sign-on for chains, breach protection and compliance reports. *Tradeoff:* a fee that grows with users, less control over the login screens and data, and a hard migration if we leave.
+- **Many shops.** Every shop's rows would carry a tenant ID, enforced by PostgreSQL row-level security as well as by the app. *Tradeoff:* every query and test must account for tenants. A database per shop isolates better but is much harder to migrate and run.
+- **Database.** A paid, highly available PostgreSQL (for example Amazon Aurora or a paid Neon plan) with standby copies, point-in-time recovery and tested restores. *Tradeoff:* higher cost and more setup.
+- **Hosting.** Containers on a major cloud (for example AWS), or an enterprise Vercel plan, chosen for uptime promises, private networking and data residency. *Tradeoff:* containers give control and steadier costs at scale, but need people to run them.
+- **API.** A separate, versioned API service once there are mobile apps or partner integrations. *Tradeoff:* more deployments and contracts to maintain. Until then, one Next.js app is still reasonable.
+- **Background jobs.** A queue with workers (for example Amazon SQS, or a service such as Inngest) instead of a daily cron, so emails retry within minutes and reminders go out in each shop's time zone. *Tradeoff:* jobs can run twice, so each one must be safe to repeat.
+- **Messaging.** A high-volume email provider and an SMS provider (for example Amazon SES and Twilio), with bounce handling and consent records. *Tradeoff:* cost per message and more rules to follow.
+- **Payments.** Stripe Connect, so each shop receives its own deposits and payouts. *Tradeoff:* onboarding, refunds and disputes become product work.
+- **Rate limits and bots.** A web application firewall plus a shared store such as Redis. *Tradeoff:* another service, and strict rules can block real customers.
+- **Monitoring.** Central logs, metrics, tracing and on-call alerts (for example Datadog or Sentry), with personal data removed. *Tradeoff:* log volume gets expensive.
+- **Releases.** A staging environment, infrastructure as code (for example Terraform), feature flags and load tests. *Tradeoff:* safer releases, but a slower path for small changes.
+- **Privacy and compliance.** Audit logs, data export and deletion, retention rules, and audits such as SOC 2 to meet customer and legal requirements (PIPEDA, GDPR). *Tradeoff:* ongoing process work, not only code.
+
+### What would likely stay
+
+TypeScript, PostgreSQL, the exclusion constraint, UTC storage, Zod validation and Playwright tests still fit at a much larger size. A time zone per shop would replace the fixed America/Toronto.
