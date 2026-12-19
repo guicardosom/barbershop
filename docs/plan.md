@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 17, 2026
+Last updated: Dec 18, 2026
 
 ## Goal and users
 
@@ -74,10 +74,12 @@ These targets set the quality bar for the demo.
 | Accessibility | WCAG 2.1 AA: keyboard use, labels, contrast                                                |
 | Time          | Store UTC, show shop local time (America/Toronto), test daylight saving changes            |
 | Reliability   | A failed email never loses a booking; it is retried                                        |
-| Quality       | Automated tests for availability and double booking, run on every push                     |
+| Quality       | Automated tests for availability and double booking, run in CI (see below)                 |
 | Monitoring    | Error logging without personal data                                                        |
 
-## Tech stack and data model
+CI runs only for pushes to `development` and `master`, and for pull requests into them.
+
+## Tech stack
 
 The stack is TypeScript end to end, in one repository, so one language covers the screens, the API and the tests.
 
@@ -95,6 +97,41 @@ The stack is TypeScript end to end, in one repository, so one language covers th
 | Testing              | Vitest, Playwright                                                                |
 | Delivery             | GitHub Actions and Vercel (free plan, demo only)                                  |
 
+### Why these technologies
+
+The choices favour a small demo that one person can build and run for free, while keeping the booking rules correct.
+
+**Language and app**
+
+- **TypeScript (strict).** One language and shared types for screens, server and tests. *Tradeoff:* it needs a type check step, and types do not validate data at run time, which is why Zod is also used.
+- **Next.js (App Router).** Screens and API live in one app that deploys to Vercel with little setup. *Tradeoff:* server and client rules and caching (Cache Components) take learning, APIs change between major versions, and a separate API service or a simpler single-page app would have fewer moving parts.
+- **Tailwind CSS.** Fast to build phone-first screens without naming and maintaining separate style sheets. *Tradeoff:* long class lists in the markup, and it gives no ready-made accessible components, so keyboard use, labels and contrast are our job.
+- **Zod.** One schema checks input in the form and again on the server, and provides the TypeScript type. *Tradeoff:* it adds code to the browser bundle, and schemas are kept separately from the database schema, so the two can drift.
+
+**Data**
+
+- **PostgreSQL.** Bookings are relational, and an exclusion constraint stops overlapping appointments even when two requests arrive together. MySQL and document databases have no direct equivalent. *Tradeoff:* the rule ties the app to PostgreSQL, and the app must turn a rejected insert into a clear "slot taken" message.
+- **Neon.** Hosted PostgreSQL with a free plan and database branches, so development and production stay separate. *Tradeoff:* an idle database on the free plan suspends, so the first request afterwards is slower, which can affect the 1 second slot target. Free limits on storage and compute apply.
+- **Drizzle ORM.** Typed queries that stay close to SQL, with migrations as SQL files that can be reviewed. *Tradeoff:* it is younger than Prisma and not yet at version 1.0, and the exclusion constraint has to be written by hand.
+- **node-postgres (`pg`).** The long-established PostgreSQL driver, which works the same against Neon and a local or CI database. *Tradeoff:* it needs a pooled connection when hosted on serverless functions, and unlike Neon's serverless driver it does not run over HTTP on edge runtimes.
+
+**Services**
+
+- **Better Auth.** Staff accounts live in our own database, with no charge per user. *Tradeoff:* we own the setup, security settings and upgrades, which a hosted service such as Clerk or Neon Auth would partly handle.
+- **Luxon.** Clear handling of America/Toronto and daylight saving. *Tradeoff:* an extra dependency. The built-in `Temporal` API could replace it once every target browser and runtime supports it.
+- **Resend.** A small API with a free plan, enough for demo email. *Tradeoff:* the free plan has daily and monthly limits, sending to customers needs a verified domain, and retries are our own job.
+- **Vercel Cron.** Scheduled work without another service. *Tradeoff:* the free plan runs a job only once a day at an approximate time, set in UTC, so the local send time moves with daylight saving and a failed email may wait a day for its retry.
+- **Cloudflare Turnstile and rate limits.** A free bot check that usually needs no puzzle from the customer. *Tradeoff:* booking depends on a third-party script, and rate limits on serverless functions need shared storage, not server memory.
+
+**Testing and delivery**
+
+- **Vitest.** Fast TypeScript tests with little configuration. *Tradeoff:* a shorter history than Jest, and database tests still need a real PostgreSQL.
+- **Playwright.** Tests the booking flow in real browser engines, including phone-sized screens. *Tradeoff:* slower than unit tests and more prone to flaky failures, so only key flows are covered.
+- **GitHub Actions.** Runs the checks next to the code on every push to the main branches and on pull requests into them. *Tradeoff:* the workflow is specific to GitHub.
+- **Vercel.** Built for Next.js, with a preview for each pull request. *Tradeoff:* the free plan is for non-commercial use, so a real shop would need a paid plan, and some features are harder to move to another host.
+
+## Data model
+
 | Table         | Key fields                                                         |
 |---------------|--------------------------------------------------------------------|
 | Service       | name, duration, price, active                                      |
@@ -103,9 +140,29 @@ The stack is TypeScript end to end, in one repository, so one language covers th
 | WorkingHours  | barber, weekday, start, end                                        |
 | TimeOff       | barber, start, end, reason                                         |
 | Customer      | name, email, phone                                                 |
-| Appointment   | barber, service, customer, start, end, status, price, manage token |
+| Appointment   | barber, service, customer (optional), walk-in name, source, start, end, status, price, manage token hash |
 
 A PostgreSQL exclusion constraint on barber and time range enforces F4 in the database. It goes in as a hand-written SQL migration, since the ORM does not generate it.
+
+### Data model decisions
+
+Decided before building step 2.
+
+- **Time.** Instants (appointments, time off) are stored as `timestamptz` in UTC. Working hours are shop-local wall-clock times (`time`, meaning America/Toronto), so "9 am" stays 9 am across daylight saving. Step 3 converts them to UTC for each date.
+- **Weekdays** use Luxon's convention: 1 to 7, Monday = 1. Never 0 to 6.
+- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table.
+- **Appointment status:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
+- **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
+- **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
+- **Time off** is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction. A booking and time off created at the same moment can still both succeed. This small race is accepted for the demo. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
+- **Manage token:** at least 32 random bytes, sent only in the customer's link. The database stores only its SHA-256 hash, with a unique index, so a database leak cannot be used to change bookings.
+- **Customers:** one row per booking, with an index on lowercased email. Rows are never matched or overwritten by email. Revisit in version 2.
+- **Money** is stored in integer cents. An appointment copies the price and end time when it is booked, so later edits to a service do not change existing bookings.
+- **Keys and history:** UUID primary keys (`gen_random_uuid()`), `created_at` and `updated_at` on every table. Foreign keys restrict deletes; services and barbers are deactivated, never deleted.
+- **Linked user:** `barbers.user_id` is a nullable text column. Its foreign key to the login tables is added in step 6.
+- **Later steps:** email retry and reminder fields are added in step 5.
+- **Migrations** run only against the Neon `development` branch from a computer. The Neon default branch, `production`, gets them only after testing.
+- **Tests** that need a database use a local or CI Postgres 18 through `TEST_DATABASE_URL` only, and refuse any host other than localhost. See `docs/testing.md`.
 
 ## Build order and decisions
 
@@ -114,6 +171,9 @@ Build one working slice at a time and deploy early.
 1. Setup: repository, app, database, automated tests on GitHub, a blank page deployed
 2. Data model: tables, the double-booking rule, and seed data for the made-up shop
 3. Availability and booking logic, tested for double booking, time off and daylight saving, with no screens yet
+   - Booking code handles both Postgres errors `23P01` (exclusion violation) and `40P01` (deadlock) and turns them into a "slot just taken" response, with a short retry for `40P01` first.
+   - Never use `drizzle-kit push`. Schema changes go only through migration files.
+   - `pnpm db:generate` produces no changes after the overlap migration, unless `schema.ts` was edited on purpose.
 4. Customer booking screens: guest booking, phone first (first demo)
 5. Emails: confirmation, the cancel and reschedule link, and the daily reminder
 6. Staff login with barber and owner roles
@@ -136,3 +196,26 @@ All version 1 decisions are made:
 - [x] No one-time codes: bot check and rate limits for guests, passwords for staff
 - [x] Drizzle for database access
 - [x] Better Auth for staff login
+
+## If this became a SaaS
+
+This section is a thought exercise, not part of the plan: the stack above stays as decided. It assumes a large company sells the product to many shops, with paying customers, uptime promises and several engineering teams. That changes the priority from low cost and simplicity to reliability, security and support.
+
+### What would change
+
+- **Login.** A managed identity provider (for example Auth0, WorkOS or Amazon Cognito) instead of Better Auth in our database. It brings multi-factor login, single sign-on for chains, breach protection and compliance reports. *Tradeoff:* a fee that grows with users, less control over the login screens and data, and a hard migration if we leave.
+- **Many shops.** Every shop's rows would carry a tenant ID, enforced by PostgreSQL row-level security as well as by the app. *Tradeoff:* every query and test must account for tenants. A database per shop isolates better but is much harder to migrate and run.
+- **Database.** A paid, highly available PostgreSQL (for example Amazon Aurora or a paid Neon plan) with standby copies, point-in-time recovery and tested restores. *Tradeoff:* higher cost and more setup.
+- **Hosting.** Containers on a major cloud (for example AWS), or an enterprise Vercel plan, chosen for uptime promises, private networking and data residency. *Tradeoff:* containers give control and steadier costs at scale, but need people to run them.
+- **API.** A separate, versioned API service once there are mobile apps or partner integrations. *Tradeoff:* more deployments and contracts to maintain. Until then, one Next.js app is still reasonable.
+- **Background jobs.** A queue with workers (for example Amazon SQS, or a service such as Inngest) instead of a daily cron, so emails retry within minutes and reminders go out in each shop's time zone. *Tradeoff:* jobs can run twice, so each one must be safe to repeat.
+- **Messaging.** A high-volume email provider and an SMS provider (for example Amazon SES and Twilio), with bounce handling and consent records. *Tradeoff:* cost per message and more rules to follow.
+- **Payments.** Stripe Connect, so each shop receives its own deposits and payouts. *Tradeoff:* onboarding, refunds and disputes become product work.
+- **Rate limits and bots.** A web application firewall plus a shared store such as Redis. *Tradeoff:* another service, and strict rules can block real customers.
+- **Monitoring.** Central logs, metrics, tracing and on-call alerts (for example Datadog or Sentry), with personal data removed. *Tradeoff:* log volume gets expensive.
+- **Releases.** A staging environment, infrastructure as code (for example Terraform), feature flags and load tests. *Tradeoff:* safer releases, but a slower path for small changes.
+- **Privacy and compliance.** Audit logs, data export and deletion, retention rules, and audits such as SOC 2 to meet customer and legal requirements (PIPEDA, GDPR). *Tradeoff:* ongoing process work, not only code.
+
+### What would likely stay
+
+TypeScript, PostgreSQL, the exclusion constraint, UTC storage, Zod validation and Playwright tests still fit at a much larger size. A time zone per shop would replace the fixed America/Toronto.
