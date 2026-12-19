@@ -36,7 +36,9 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 4. Open `.env.local` and replace the placeholders with your Neon connection strings:
 
    - `DATABASE_URL`: the pooled connection (the host contains `-pooler`). The app uses it.
-   - `DATABASE_URL_UNPOOLED`: the direct connection. Migrations use it.
+   - `DATABASE_URL_UNPOOLED`: the direct connection as the owner. Migrations use it.
+
+   Then follow [Database roles](docs/deploy.md#database-roles) so the app uses its limited login.
 
    `.env.local` is git-ignored. Never commit it.
 
@@ -69,6 +71,7 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 | `pnpm db:generate` | Create a migration from `src/db/schema.ts` |
 | `pnpm db:migrate` | Apply migrations to the database |
 | `pnpm db:target` | Show which database host `db:migrate` would change |
+| `pnpm db:app-login` | Create the app's limited database login (see [docs/deploy.md](docs/deploy.md)) |
 
 ## Database changes
 

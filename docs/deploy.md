@@ -67,7 +67,7 @@ Use Vercel's **Preview** environment for the `development` git branch. Vercel's 
 
 ### On your computer
 
-`.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct). `pnpm dev` and `pnpm db:migrate` therefore use the development database.
+`.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled, app login) and `DATABASE_URL_UNPOOLED` (direct, owner). `pnpm dev` and `pnpm db:migrate` therefore use the development database.
 
 ### Applying migrations to production
 
@@ -105,8 +105,47 @@ Because the old code is still live while this runs, a migration must not break i
 
 Notes:
 
-- **`DATABASE_URL_UNPOOLED` is not needed on Vercel.** Only `drizzle-kit` migrations use it, and you run those from your own computer. Leaving it out means a leaked deployment cannot run migrations.
-- Never paste real connection strings into GitHub, an issue or a chat. If one leaks, reset the password in Neon and update Vercel and `.env.local`.
+- **`DATABASE_URL_UNPOOLED` is not needed on Vercel.** Only migrations and `pnpm db:app-login` use it, and you run those from your own computer. A deployment holds only the app login, so a leaked one cannot change the schema.
+- Never paste real connection strings into GitHub, an issue or a chat. If one leaks, reset that role's password (the owner in Neon, the app login with `pnpm db:app-login --reset`) and update Vercel and `.env.local`.
+
+### Database roles
+
+| Role | Used for |
+| --- | --- |
+| Owner (from Neon) | Migrations, through `DATABASE_URL_UNPOOLED` |
+| `barbershop_app` | Holds the app's permissions, table by table. Cannot log in. Created by migration `0002_app_role` |
+| `barbershop_web` | The app's login, a member of `barbershop_app`. Used in `DATABASE_URL` |
+
+The app login can read and write rows but cannot change the schema. It can still read customer data, so keep its string secret too.
+
+Do not create `barbershop_web` in the Neon console, CLI or API: roles made there join `neon_superuser`.
+
+Do this once for each database branch, `development` first. Each gets its own password.
+
+1. Point `DATABASE_URL_UNPOOLED` at the branch. For `development`, `.env.local` already does. For `production`, set it for the terminal as in [Applying migrations to production](#applying-migrations-to-production).
+2. Check the target, then migrate:
+
+   ```powershell
+   pnpm db:target
+   pnpm db:migrate
+   ```
+
+3. Create the login. Check the host it shows before answering `y`, and save the password in a password manager:
+
+   ```powershell
+   pnpm db:app-login
+   ```
+
+4. In the branch's **pooled** connection string, replace the user name and password with `barbershop_web` and the new password. Use it as `DATABASE_URL`: in `.env.local` for `development` on your computer, and in Vercel (**Preview** for `development`, **Production** for `production`).
+5. Redeploy (restart `pnpm dev` on your computer) and open `/api/health`. It shows that the app can connect. On `development`, also run `pnpm db:seed` to check that the login can write. For `production`, Vercel redeploys the current `master` code, which is fine: the migration only adds permissions.
+6. Only after step 5 works, reset the owner password in Neon (**Roles**). Then:
+   - For `development`, update `DATABASE_URL_UNPOOLED` in `.env.local`.
+   - For `production`, use the new string the next time you migrate.
+   - Open `/api/health` again. If it still works, the deployment does not rely on the owner password.
+
+   The `development` branch was copied from `production`, so reset the owner password on both branches.
+
+To give the app login a new password later, run `pnpm db:app-login --reset`, then update `DATABASE_URL` and redeploy. The app cannot connect in between.
 
 ## 4. Deploy and check
 
