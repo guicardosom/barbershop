@@ -36,6 +36,12 @@ export function describeDbTarget(value: string | undefined): DbTarget {
     );
   }
 
+  // The driver decodes "%xx" in the host before connecting, so an encoded
+  // host would be classified differently from the one actually used.
+  if (url.hostname.includes("%")) {
+    throw new Error("DATABASE_URL_UNPOOLED has a percent-encoded host");
+  }
+
   const host = url.hostname.toLowerCase();
   // Neon marks pooled endpoints with "-pooler" on the first host label.
   return { host, pooled: host.split(".")[0].endsWith("-pooler") };
