@@ -15,6 +15,7 @@
         "db:generate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs generate",
         "db:migrate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs migrate",
         "db:target": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/db/check-db-target.ts",
+        "db:app-login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/db/create-app-login.ts",
         "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/db/seed.ts"
     },
     "dependencies": {
