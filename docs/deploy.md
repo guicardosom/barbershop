@@ -138,12 +138,12 @@ Do this once for each database branch, `development` first. Each gets its own pa
 
 4. In the branch's **pooled** connection string, replace the user name and password with `barbershop_web` and the new password. Use it as `DATABASE_URL`: in `.env.local` for `development` on your computer, and in Vercel (**Preview** for `development`, **Production** for `production`).
 5. Redeploy (restart `pnpm dev` on your computer) and open `/api/health`. It shows that the app can connect. On `development`, also run `pnpm db:seed` to check that the login can write. For `production`, Vercel redeploys the current `master` code, which is fine: the migration only adds permissions.
-6. Only after step 5 works, reset the owner password in Neon (**Roles**). Then:
+6. Only after step 5 works for a branch, reset the owner password in Neon (**Roles**) **on that branch only**. A deployment that still connects as the owner stops working when its password is reset, so never reset `production` while doing `development`. Then:
    - For `development`, update `DATABASE_URL_UNPOOLED` in `.env.local`.
    - For `production`, use the new string the next time you migrate.
-   - Open `/api/health` again. If it still works, the deployment does not rely on the owner password.
+   - Redeploy (restart `pnpm dev`) so the app has to open new connections, and open `/api/health` again. If it still works, the app does not rely on the old owner password.
 
-   The `development` branch was copied from `production`, so reset the owner password on both branches.
+   The `development` branch was copied from `production`, so both need their owner password reset in the end, each after its own step 5.
 
 To give the app login a new password later, run `pnpm db:app-login --reset`, then update `DATABASE_URL` and redeploy. The app cannot connect in between.
 
