@@ -74,8 +74,10 @@ These targets set the quality bar for the demo.
 | Accessibility | WCAG 2.1 AA: keyboard use, labels, contrast                                                |
 | Time          | Store UTC, show shop local time (America/Toronto), test daylight saving changes            |
 | Reliability   | A failed email never loses a booking; it is retried                                        |
-| Quality       | Automated tests for availability and double booking, run on every push                     |
+| Quality       | Automated tests for availability and double booking, run in CI (see below)                 |
 | Monitoring    | Error logging without personal data                                                        |
+
+CI runs only for pushes to `development` and `master`, and for pull requests into them.
 
 ## Tech stack
 
@@ -169,6 +171,9 @@ Build one working slice at a time and deploy early.
 1. Setup: repository, app, database, automated tests on GitHub, a blank page deployed
 2. Data model: tables, the double-booking rule, and seed data for the made-up shop
 3. Availability and booking logic, tested for double booking, time off and daylight saving, with no screens yet
+   - Booking code handles both Postgres errors `23P01` (exclusion violation) and `40P01` (deadlock) and turns them into a "slot just taken" response, with a short retry for `40P01` first.
+   - Never use `drizzle-kit push`. Schema changes go only through migration files.
+   - `pnpm db:generate` produces no changes after the overlap migration, unless `schema.ts` was edited on purpose.
 4. Customer booking screens: guest booking, phone first (first demo)
 5. Emails: confirmation, the cancel and reschedule link, and the daily reminder
 6. Staff login with barber and owner roles
