@@ -189,7 +189,7 @@ All version 1 decisions are made. The build order below applies them.
 ### Security and privacy
 
 - **Manage token:** HMAC-SHA256 of the appointment ID, keyed with a server secret of at least 32 random bytes (`MANAGE_TOKEN_SECRET`). The database stores only the token's SHA-256 hash, with a unique index, so a database leak cannot be used to change bookings. Reminders and retried emails can rebuild the link from the ID. *Tradeoff:* someone with both the secret and an appointment ID could forge a link, and changing the secret means rewriting the stored hashes and breaks links already sent.
-- **Database role:** the app connects with a role that can read and write rows but cannot change the schema. Only migrations use the owner role, so a leaked app connection string cannot drop the tables or the overlap rule.
+- **Database role:** the app connects with a role that can read and write rows, granted table by table, but cannot change the schema. Only migrations use the owner role, so a leaked app connection string cannot drop the tables or the overlap rule.
 - **Bot check and rate limits:** Turnstile, plus counts kept in a PostgreSQL table. Client addresses are stored only as keyed hashes, and old rows are deleted.
 - **Error logging:** server errors are logged without personal data.
 - **Deletion on request:** the owner anonymizes the customer's details. Appointment rows stay, because foreign keys restrict deletes.
@@ -219,7 +219,7 @@ Build one working slice at a time, in this order. Each step is its own branch an
 
 ### Before step 3: limited database role
 
-1. Add a migration that creates a role with read and write access only, and a script that creates the app's login.
+1. Add a migration that creates a role with read and write access only, granted table by table, and a script that creates the app's login.
 2. Test that this role cannot change the schema.
 3. Update `docs/deploy.md`.
 4. On `development`, then `production`: run the migration and script, point `DATABASE_URL` at the new login, redeploy and check, then reset the owner password and update `DATABASE_URL_UNPOOLED`.
