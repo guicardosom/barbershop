@@ -34,8 +34,9 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 
 ## Database connections
 
-- `DATABASE_URL`: pooled connection, used by the app at runtime (`src/db/index.ts`).
-- `DATABASE_URL_UNPOOLED`: direct connection, used only by drizzle-kit (`drizzle.config.ts`).
+- `DATABASE_URL`: pooled connection, used by the app at runtime (`src/db/index.ts`) and by the seed. It logs in as `barbershop_web`, which can use rows but not change the schema.
+- `DATABASE_URL_UNPOOLED`: direct connection as the owner, used only by drizzle-kit (`drizzle.config.ts`) and `pnpm db:app-login`.
+- The app's permissions are granted table by table to `barbershop_app`. A new table or a new kind of write needs a grant in a migration and an update to `src/db/app-role.db.test.ts`.
 - `neon.ts` and `@neon/config` came from Neon's setup. Do not edit `neon.ts`.
 
 ## Migrations
@@ -59,6 +60,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - `pnpm test:e2e`: Playwright smoke tests (starts the dev server itself)
 - `pnpm db:generate`: create a migration from `src/db/schema.ts`
 - `pnpm db:migrate`: apply migrations using `DATABASE_URL_UNPOOLED`
+- `pnpm db:app-login`: create the app's database login (`--reset` for a new password). The user runs it, never Claude: it prints the password.
 - `pnpm db:target`: print the host `db:migrate` would change, without credentials
 
 CI runs lint, type check, unit tests, database tests (against a Postgres 18 service container) and the e2e test on pushes to `development` and `master`, and on pull requests into them. Run the same five locally before committing (`pnpm test:db` needs Docker).
