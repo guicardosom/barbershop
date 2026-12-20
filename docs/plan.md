@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 19, 2026
+Last updated: Dec 20, 2026
 
 ## Goal and users
 
@@ -171,7 +171,7 @@ All version 1 decisions are made. The build order below applies them.
 - **Appointment status:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
 - **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
 - **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
-- **Time off** is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction. A booking and time off created at the same moment can still both succeed. This small race is accepted for the demo. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
+- **Time off** is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction, after locking the barber's row (`SELECT ... FOR UPDATE`). Every transaction that adds or moves an appointment, or adds time off, takes this lock before it checks, so a booking and time off created at the same moment cannot both succeed unnoticed. *Tradeoff:* bookings for the same barber wait for each other, and a code path that skips the lock brings the race back. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
 - **Customers:** one row per booking, with an index on lowercased email. Rows are never matched or overwritten by email. Revisit in version 2.
 - **Money** is stored in integer cents. An appointment copies the price and end time when it is booked, so later edits to a service do not change existing bookings.
 - **Keys and history:** UUID primary keys (`gen_random_uuid()`), `created_at` and `updated_at` on every table. Foreign keys restrict deletes; services and barbers are deactivated, never deleted.
@@ -229,7 +229,7 @@ Build one working slice at a time, in this order. Each step is its own branch an
 
 1. Calculate free slots from working hours, service length, time off and bookings, following the slot spacing and booking window (F2).
 2. Assign a barber for "any barber" (F3).
-3. Create a booking in one transaction: check time off, save the customer and appointment, and set the manage token hash. Add the submission ID by migration.
+3. Create a booking in one transaction: lock the barber's row, check time off, save the customer and appointment, and set the manage token hash. Add the submission ID by migration.
 4. On `40P01` (deadlock), retry a few times with a short delay. If it then gets `23P01` (overlap) or still deadlocks, or on a first `23P01`, answer "slot just taken" (F4).
 5. Test simultaneous requests, repeat submits, time off and daylight saving changes.
 
@@ -258,7 +258,7 @@ Build one working slice at a time, in this order. Each step is its own branch an
 
 1. Show today's appointments.
 2. Add walk-ins.
-3. Block time off, warning and asking what to do if it covers existing appointments.
+3. Block time off, taking the same barber row lock as booking, and warning and asking what to do if it covers existing appointments.
 4. Mark visits done or no-show (F9).
 
 ### Step 8: Owner management
