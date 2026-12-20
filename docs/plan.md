@@ -233,7 +233,7 @@ Build one working slice at a time, in this order. Each step is its own branch an
 4. On `40P01` (deadlock), retry a few times with a short delay. If it then gets `23P01` (overlap) or still deadlocks, or on a first `23P01`, answer "slot just taken" (F4). A deadlock rolls everything back, so nothing is lost, and the customer's next move is the same as for a taken slot: pick another time.
 5. Test simultaneous requests, repeat submits, time off and daylight saving changes.
 
-The code is in `src/booking/`. The database tests run it as the app's limited role.
+A time that was never a slot (outside working hours, off the quarter hour, or outside the booking window) gets "time not offered" instead of "slot just taken". Step 4's time list shows only real slots, so customers see it only when the page went stale. The code is in `src/booking/`. The database tests run it as the app's limited role.
 
 ### Step 4: Customer booking screens (first demo)
 

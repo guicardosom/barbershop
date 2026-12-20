@@ -280,11 +280,34 @@ describe("createBooking", () => {
       ["outside working hours", "2027-01-05T13:00:00Z", NOW],
       ["less than 1 hour ahead", SLOT, new Date("2027-01-05T14:01:00Z")],
       ["more than 30 days ahead", SLOT, new Date("2026-12-06T14:59:00Z")],
-    ])("a time %s", async (_, startsAt, now) => {
-      expect(await createBooking(request({ startsAt }), deps({ now: () => now }))).toEqual({
-        ok: false,
-        reason: "slot_taken",
-      });
+    ])("a time %s as not offered, for one barber or any", async (_, startsAt, now) => {
+      for (const barberId of [barberIds.ana, "any"]) {
+        expect(
+          await createBooking(request({ startsAt, barberId }), deps({ now: () => now })),
+        ).toEqual({ ok: false, reason: "time_not_offered" });
+      }
+      expect(await countAppointments()).toBe(0);
+    });
+
+    it("a time outside one barber's hours as not offered, even when it is busy too", async () => {
+      // Ana stops at 12:00 on Tuesdays; 13:00 local is taken by a walk-in anyway.
+      await owner.update(workingHours).set({ endTime: "12:00" }).where(eq(workingHours.barberId, barberIds.ana));
+      await existing(barberIds.ana, "2027-01-05T18:00:00Z");
+      expect(
+        await createBooking(request({ startsAt: "2027-01-05T18:00:00Z" }), deps()),
+      ).toEqual({ ok: false, reason: "time_not_offered" });
+    });
+
+    it("with any barber, as taken when at least one barber works then but all are busy", async () => {
+      // Only Cam works at 16:00 local; Cam is booked.
+      await owner
+        .update(workingHours)
+        .set({ endTime: "12:00" })
+        .where(sql`${workingHours.barberId} <> ${barberIds.cam}`);
+      await existing(barberIds.cam, "2027-01-05T21:00:00Z");
+      expect(
+        await createBooking(request({ startsAt: "2027-01-05T21:00:00Z", barberId: "any" }), deps()),
+      ).toEqual({ ok: false, reason: "slot_taken" });
     });
 
     it("but books the same slot exactly 1 hour and exactly 30 days ahead", async () => {

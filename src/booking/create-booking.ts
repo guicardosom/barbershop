@@ -41,7 +41,17 @@ export type Booking = {
 
 export type BookingResult =
   | ({ ok: true } & Booking)
-  | { ok: false; reason: "invalid_input" | "unknown_service" | "unknown_barber" | "slot_taken" };
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "unknown_service"
+        | "unknown_barber"
+        /** Never a slot: outside working hours, off the quarter hour, or outside the booking window. */
+        | "time_not_offered"
+        /** A real slot, but busy now: another booking, new time off, or a deadlock. */
+        | "slot_taken";
+    };
 
 export type BookingDeps = {
   db: Db;
@@ -67,7 +77,13 @@ const DEADLOCK_BACKOFF_MS = [50, 100, 200];
 // different "try again later" error would ask them to do the same thing with
 // a less clear message, and step 4 has a path for "slot just taken" already.
 
-type Attempt = { kind: "booked"; booking: Booking } | { kind: "repeat" } | { kind: "busy" };
+type Attempt =
+  | { kind: "booked"; booking: Booking }
+  | { kind: "repeat" }
+  /** The slot exists for this barber but is busy. */
+  | { kind: "busy" }
+  /** This barber does not offer this time at all, even on an empty day. */
+  | { kind: "not_offered" };
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -95,15 +111,19 @@ export async function createBooking(raw: unknown, deps: BookingDeps): Promise<Bo
   }
 
   const now = deps.now();
+  let offered = false;
   for (const barberId of candidates) {
     const attempt = await tryBarber(deps, { input, service, day, now, barberId });
     if (attempt.kind === "booked") return { ok: true, ...attempt.booking };
+    if (attempt.kind !== "not_offered") offered = true;
     // A busy slot may be busy with this very submission (a double tap that
     // got there first), so look before moving on or answering "slot taken".
     const first = await repeatOf(deps, input.submissionId);
     if (first) return first;
   }
-  return { ok: false, reason: "slot_taken" };
+  // "Slot taken" only if some barber had this slot; with "any barber", the
+  // time is not offered when no barber works then.
+  return { ok: false, reason: offered ? "slot_taken" : "time_not_offered" };
 }
 
 async function tryBarber(
@@ -123,18 +143,18 @@ async function tryBarber(
   for (let attempt = 0; ; attempt++) {
     try {
       return await deps.db.transaction(async (tx): Promise<Attempt> => {
-        if (!(await lockBarber(tx, barberId, service.id))) return { kind: "busy" };
+        // Deactivated, or stopped offering the service, since the first check.
+        if (!(await lockBarber(tx, barberId, service.id))) return { kind: "not_offered" };
         await deps.afterLock?.(barberId);
         if (await findBySubmission(tx, input.submissionId)) return { kind: "repeat" };
 
         const busy = await barberDay(tx, barberId, day);
-        const free = isSlotFree({
-          ...busy,
-          durationMinutes: service.durationMinutes,
-          now,
-          startsAt: input.startsAt,
-        });
-        if (!free) return { kind: "busy" };
+        const slot = { durationMinutes: service.durationMinutes, now, startsAt: input.startsAt };
+        if (!isSlotFree({ ...busy, ...slot })) {
+          // Would it be a slot on an empty day? If not, it never was one.
+          const exists = isSlotFree({ hours: busy.hours, timeOff: [], appointments: [], ...slot });
+          return { kind: exists ? "busy" : "not_offered" };
+        }
 
         // The id is made here, not by the database, because the token is
         // derived from it and its hash goes in the same insert.
