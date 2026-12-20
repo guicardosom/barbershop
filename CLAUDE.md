@@ -41,6 +41,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 
 ## Migrations
 
+- CI applies migrations on pushes to `development` and `master`, then deploys through Vercel deploy hooks (`release` job, see `docs/deploy.md`). Do not run `pnpm db:migrate` against `production` by hand.
 - Never use `drizzle-kit push`. It changes a database without a reviewed migration file, and `schema.ts` does not describe the overlap constraint.
 - `pnpm db:generate` must report no changes after the overlap migration (`0001_appointments_no_overlap`), unless `schema.ts` was edited on purpose.
 

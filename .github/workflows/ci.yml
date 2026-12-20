@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older pull request run, but never a run on
+# development or master: that could stop a migration halfway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -78,3 +80,51 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Migrates the branch's database, then asks Vercel to deploy it. Vercel does
+  # not deploy these branches by itself (vercel.json). See docs/deploy.md.
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the secrets. "production" also waits for an approval.
+    environment: ${{ github.ref_name == 'master' && 'production' || 'development' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Migrate the database
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        # db:target fails on a missing or pooled string. Its output is hidden
+        # because these logs are public.
+        run: |
+          pnpm db:target > /dev/null
+          pnpm db:migrate
+
+      # The hook deploys the branch's newest commit. If that is no longer the
+      # commit tested and migrated here, the newer run deploys it instead.
+      - name: Deploy
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [ -z "$head" ]; then
+            echo "Could not read the branch head." >&2
+            exit 1
+          fi
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "A newer commit exists. Its run will deploy."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST --output /dev/null "$DEPLOY_HOOK_URL"
+          echo "Vercel accepted the deployment request."

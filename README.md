@@ -75,11 +75,13 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 
 ## Database changes
 
-Change the database only through Drizzle migrations: edit `src/db/schema.ts`, run `pnpm db:generate`, review the SQL file in `drizzle/`, then run `pnpm db:migrate`. Do not edit tables by hand in the Neon console.
+Change the database only through Drizzle migrations: edit `src/db/schema.ts`, run `pnpm db:generate`, review the SQL file in `drizzle/`, then run `pnpm db:migrate` to try it on your development database. Do not edit tables by hand in the Neon console.
 
 ## Continuous integration
 
-GitHub Actions runs lint, type check, unit tests, database tests (against a Postgres 18 service container) and the smoke test on pushes to `development` and `master`, and on pull requests into them. It uses a placeholder `DATABASE_URL`, so it needs no secrets.
+GitHub Actions runs lint, type check, unit tests, database tests (against a Postgres 18 service container) and the smoke test on pushes to `development` and `master`, and on pull requests into them. These checks use a placeholder `DATABASE_URL` and need no secrets.
+
+On pushes to `development` and `master`, a `release` job then migrates that database and triggers the Vercel deployment. It needs the secrets described in [docs/deploy.md](docs/deploy.md#one-time-release-setup), and `production` waits for approval.
 
 ## Troubleshooting
 
