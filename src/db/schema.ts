@@ -167,6 +167,10 @@ export const appointments = pgTable(
     manageTokenHash: text("manage_token_hash").unique(
       "appointments_manage_token_hash_key",
     ),
+    // One-time id sent by the booking form. A double tap or a retried request
+    // finds the first booking instead of making a second (docs/plan.md,
+    // "Repeat submits"). Walk-ins have none.
+    submissionId: uuid("submission_id").unique("appointments_submission_id_key"),
     ...timestamps(),
   },
   (t) => [
