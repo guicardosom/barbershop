@@ -27,6 +27,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - TypeScript end to end, one repository, one Next.js app.
 - Store all times in UTC. Show shop local time (America/Toronto). Test daylight saving changes.
 - Double booking is prevented by a PostgreSQL exclusion constraint on barber and time range, added as a hand-written SQL migration (Drizzle does not generate it).
+- Every transaction that adds or moves an appointment, or adds time off, first locks the barber's row (`SELECT ... FOR UPDATE`). A path that skips the lock brings the time-off race back. See `docs/plan.md`.
 - Role checks happen on the server. Barbers see only their own schedule. The owner has full access.
 - Collect only the contact details needed for booking. Never log personal data.
 - A failed email never loses a booking. Emails are retried.
@@ -45,12 +46,6 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - CI applies migrations on pushes to `development` and `master`, then deploys through Vercel deploy hooks (`release` job, see `docs/deploy.md`). Do not run `pnpm db:migrate` against `production` by hand.
 - Never use `drizzle-kit push`. It changes a database without a reviewed migration file, and `schema.ts` does not describe the overlap constraint.
 - `pnpm db:generate` must report no changes after the overlap migration (`0001_appointments_no_overlap`), unless `schema.ts` was edited on purpose.
-
-## Step 3: booking code
-
-- Handle both Postgres errors from an overlapping insert: `23P01` (exclusion violation) and `40P01` (deadlock). Both become a "slot just taken" response.
-- Retry `40P01` a few times with a short delay first. A retry that then gets `23P01`, or still deadlocks after the last attempt, gives the same response.
-- Every transaction that adds or moves an appointment, or adds time off (step 7), first locks the barber's row (`SELECT ... FOR UPDATE`) and then checks time off. A code path that skips the lock brings the time-off race back. (Rule in `docs/plan.md`.)
 
 ## Commands (pnpm, Windows PowerShell)
 
