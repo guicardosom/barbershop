@@ -63,11 +63,13 @@ Steps:
 
 If `DATABASE_URL` already exists with both Production and Preview ticked, edit it and untick Preview before adding the second one.
 
+From step 4 (the first booking screen), also add `MANAGE_TOKEN_SECRET`, the key for customers' private manage links. Create a value for each environment with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`, mark it **Sensitive**, and tick only that environment (one for Production, a different one for Preview). Changing it later breaks every link already emailed, and stored token hashes would have to be rewritten. Nothing reads it in step 3, so deployments keep working without it until then.
+
 Use Vercel's **Preview** environment for the `development` git branch. Vercel's **Development** environment is something else: it only supplies `vercel dev` and `vercel env pull` on your computer, and no deployment reads it.
 
 ### On your computer
 
-`.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled, app login) and `DATABASE_URL_UNPOOLED` (direct, owner). `pnpm dev` and `pnpm db:migrate` therefore use the development database.
+`.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled, app login) and `DATABASE_URL_UNPOOLED` (direct, owner). `pnpm dev` and `pnpm db:migrate` therefore use the development database. From step 4 it also holds a `MANAGE_TOKEN_SECRET` of its own (see `.env.example`).
 
 ### Releases
 
