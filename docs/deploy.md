@@ -22,7 +22,7 @@ Manual steps for step 1. The repository already has a remote:
 
    If Git asks you to sign in, use the browser sign-in window or a personal access token.
 4. Open the repository on GitHub, go to the **Actions** tab, and wait for the **CI** run. It should turn green. If it fails, open the run and read the failing step.
-5. Open a pull request from `development` into `master` and merge it once CI is green. Vercel deploys `master` as production by default, and `master` currently only holds the plan.
+5. Open a pull request from `development` into `master` and merge it once CI is green. Vercel deploys `master` as production.
 
 ## 2. Connect the repository to Vercel
 
@@ -69,9 +69,38 @@ Use Vercel's **Preview** environment for the `development` git branch. Vercel's 
 
 `.env.local` holds the `development` branch strings: `DATABASE_URL` (pooled, app login) and `DATABASE_URL_UNPOOLED` (direct, owner). `pnpm dev` and `pnpm db:migrate` therefore use the development database.
 
-### Applying migrations to production
+### Releases
 
-`pnpm db:migrate` only changes the database it is pointed at, and deploying does not run migrations. After a migration has been tested on `development`, apply it to `production` before merging the pull request into `master`:
+Vercel does not deploy `development` or `master` by itself (`vercel.json`). The `release` job in `.github/workflows/ci.yml` does it, after the other checks pass:
+
+1. It applies pending migrations to the branch's database (`development` or `production`).
+2. It calls the branch's Vercel deploy hook.
+
+A push to `master` waits for your approval first: open the run in the **Actions** tab, click **Review deployments**, and approve. Until then production stays as it is. If a check or migration fails, nothing is deployed.
+
+A green job means Vercel accepted the request, not that the deployment succeeded. Check it under **Deployments** in Vercel, then open `/api/health`.
+
+Pull request previews still deploy automatically. They share the `development` database, so a new migration reaches them only after the merge.
+
+Because the old code is still live while a migration runs, it must not break that code. Remove or rename columns in a later release, after no code uses them.
+
+### One-time release setup
+
+Do this before merging the change that adds the `release` job.
+
+1. In Vercel, open **Settings**, **Git**, **Deploy Hooks**. Create one hook for `development` and one for `master`. Anyone with a hook URL can trigger a deployment, so treat it as a secret.
+2. In GitHub, open **Settings**, **Environments** and create `development` and `production`. GitHub creates a missing environment with no protection, so do not skip this.
+3. In each, under **Deployment branches and tags**, allow only its branch: `development` for `development`, `master` for `production`.
+4. In `production`, turn on **Required reviewers** and add yourself.
+5. In each, add two environment secrets:
+   - `DATABASE_URL_UNPOOLED`: that database's direct owner connection string.
+   - `DEPLOY_HOOK_URL`: that branch's hook.
+
+After resetting an owner password, update its `DATABASE_URL_UNPOOLED` secret.
+
+### Running a migration by hand
+
+Only needed if the release job cannot be used. For `development`, `.env.local` already points `pnpm db:migrate` at it. For `production`:
 
 1. Set the string for this terminal only. The prompt hides what you paste (right-click to paste), and the string stays out of your command history:
 
@@ -101,11 +130,9 @@ Use Vercel's **Preview** environment for the `development` git branch. Vercel's 
 
 A variable set in the terminal takes priority over `.env.local`, so this run goes to production. If the value is empty, what happens depends on the PowerShell version: Windows PowerShell 5.1 removes the variable, so `.env.local` (development) is used instead, while newer versions may keep it empty, which makes `pnpm db:target` stop with "not set". Step 2 catches both.
 
-Because the old code is still live while this runs, a migration must not break it. Remove or rename columns in a later release, after no code uses them.
-
 Notes:
 
-- **`DATABASE_URL_UNPOOLED` is not needed on Vercel.** Only migrations and `pnpm db:app-login` use it, and you run those from your own computer. A deployment holds only the app login, so a leaked one cannot change the schema.
+- **`DATABASE_URL_UNPOOLED` is not needed on Vercel.** Only migrations and `pnpm db:app-login` use it, and those run in GitHub Actions or on your computer. A deployment holds only the app login, so a leaked one cannot change the schema.
 - Never paste real connection strings into GitHub, an issue or a chat. If one leaks, reset that role's password (the owner in Neon, the app login with `pnpm db:app-login --reset`) and update Vercel and `.env.local`.
 
 ### Database roles
@@ -122,7 +149,7 @@ Do not create `barbershop_web` in the Neon console, CLI or API: roles made there
 
 Do this once for each database branch, `development` first. Each gets its own password.
 
-1. Point `DATABASE_URL_UNPOOLED` at the branch. For `development`, `.env.local` already does. For `production`, set it for the terminal as in [Applying migrations to production](#applying-migrations-to-production).
+1. Point `DATABASE_URL_UNPOOLED` at the branch. For `development`, `.env.local` already does. For `production`, set it for the terminal as in [Running a migration by hand](#running-a-migration-by-hand).
 2. Check the target, then migrate:
 
    ```powershell
@@ -137,10 +164,10 @@ Do this once for each database branch, `development` first. Each gets its own pa
    ```
 
 4. In the branch's **pooled** connection string, replace the user name and password with `barbershop_web` and the new password. Use it as `DATABASE_URL`: in `.env.local` for `development` on your computer, and in Vercel (**Preview** for `development`, **Production** for `production`).
-5. Redeploy (restart `pnpm dev` on your computer) and open `/api/health`. It shows that the app can connect. On `development`, also run `pnpm db:seed` to check that the login can write. For `production`, Vercel redeploys the current `master` code, which is fine: the migration only adds permissions.
+5. Redeploy (restart `pnpm dev` on your computer) and open `/api/health`. It shows that the app can connect. On `development`, also run `pnpm db:seed` to check that the login can write. Redeploying `production` rebuilds the current `master` code, which is fine: the migration only adds permissions.
 6. Only after step 5 works for a branch, reset the owner password in Neon (**Roles**) **on that branch only**. A deployment that still connects as the owner stops working when its password is reset, so never reset `production` while doing `development`. Then:
    - For `development`, update `DATABASE_URL_UNPOOLED` in `.env.local`.
-   - For `production`, use the new string the next time you migrate.
+   - Update the `DATABASE_URL_UNPOOLED` secret in that branch's GitHub environment.
    - Redeploy (restart `pnpm dev`) so the app has to open new connections, and open `/api/health` again. If it still works, the app does not rely on the old owner password.
 
    The `development` branch was copied from `production`, so both need their owner password reset in the end, each after its own step 5.

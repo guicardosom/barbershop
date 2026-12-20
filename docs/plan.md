@@ -198,7 +198,8 @@ All version 1 decisions are made. The build order below applies them.
 
 - **Migrations only.** Schema changes go through migration files. Never use `drizzle-kit push`.
 - **No drift.** `pnpm db:generate` produces no changes after the overlap migration, unless `schema.ts` was edited on purpose.
-- **Migrations** run only against the Neon `development` branch from a computer. The Neon default branch, `production`, gets them only after testing.
+- **Releases.** Vercel does not deploy `development` or `master` by itself. After the checks pass, CI applies migrations to that branch's database and then triggers the deployment through a deploy hook. `production` also waits for a manual approval. *Tradeoff:* GitHub holds the owner connection strings, and a broken workflow stops deployments until it is fixed. See `docs/deploy.md`.
+- **Migrations** can also be run from a computer against the Neon `development` branch while working on them. `production` gets them only through a release.
 - **Tests** that need a database use a local or CI Postgres 18 through `TEST_DATABASE_URL` only, and refuse any host other than localhost. See `docs/testing.md`.
 
 ## Build order
