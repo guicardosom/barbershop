@@ -1,9 +1,11 @@
 // Helpers for database integration tests (*.db.test.ts, run by `pnpm test:db`).
 // Every connection goes through the guard, so tests can only reach a local
 // throwaway Postgres. See docs/testing.md.
+import { randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { createAppLogin } from "./app-login";
 import * as schema from "./schema";
 import { assertSafeTestDatabaseUrl } from "./test-db-guard";
 
@@ -37,18 +39,34 @@ export async function truncateAll(pool: Pool) {
   `);
 }
 
-/** Postgres error code (SQLSTATE), also when Drizzle wraps the error. */
-export function pgErrorCode(error: unknown): string | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && current; depth++) {
-    if (typeof current === "object" && current !== null && "code" in current) {
-      const code = (current as { code: unknown }).code;
-      if (typeof code === "string") return code;
-    }
-    current =
-      typeof current === "object" && current !== null && "cause" in current
-        ? (current as { cause: unknown }).cause
-        : undefined;
+export { pgErrorCode } from "./pg-error";
+
+/**
+ * A database as the app sees it: a temporary login in the "barbershop_app"
+ * role, so tests prove the code works with the limited permissions. Call
+ * close() in afterAll; it also drops the login.
+ */
+export async function createAppLoginDb(ownerPool: Pool, loginName: string) {
+  const password = randomBytes(32).toString("base64url");
+  // Roles outlive the schema reset, so remove one from an earlier run.
+  await ownerPool.query(`DROP ROLE IF EXISTS ${loginName}`);
+  const client = await ownerPool.connect();
+  try {
+    await createAppLogin(client, { loginName, password });
+  } finally {
+    client.release();
   }
-  return undefined;
+  const url = new URL(assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL));
+  url.username = loginName;
+  url.password = password;
+  const pool = new Pool({ connectionString: url.toString(), max: 20 });
+  const db = drizzle(pool, { schema });
+  return {
+    pool,
+    db,
+    async close() {
+      await pool.end();
+      await ownerPool.query(`DROP ROLE IF EXISTS ${loginName}`);
+    },
+  };
 }
