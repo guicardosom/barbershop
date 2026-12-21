@@ -15,7 +15,11 @@ export async function submitBooking(input: unknown): Promise<SubmitResult> {
   try {
     const db = getDb();
     const guard = await guardBooking(input, { db, now: new Date(), headers: await headers() });
-    if (!guard.ok) return { ok: false, reason: guard.reason };
+    if (!guard.ok) {
+      return guard.reason === "rate_limited"
+        ? { ok: false, reason: "rate_limited", retryAfterSeconds: guard.retryAfterSeconds }
+        : { ok: false, reason: guard.reason };
+    }
 
     return await placeBooking(input, {
       db,

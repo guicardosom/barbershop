@@ -13,8 +13,12 @@ export type SubmitResult =
    * `path` is the private confirmation page. It holds the manage token. With
    * "any barber" it adds `?barber=any`, only so the page can say the barber was
    * picked for the customer; the booking does not record that choice.
+   *
+   * `repeat` is set only when this submission had already booked (a retry after
+   * a lost answer): it says what the first booking was, so the screen can tell
+   * the customer when that is not what they are asking for now.
    */
-  | { ok: true; path: string }
+  | { ok: true; path: string; repeat?: { startsAt: string; endsAt: string; barberId: string } }
   /** The form fields to mark. Empty if the fault is not in a field (a bad service id, say). */
   | { ok: false; reason: "invalid_input"; fieldErrors: FieldErrors }
   /** Someone booked that time first. Back to the time list. */
@@ -26,7 +30,7 @@ export type SubmitResult =
   /** Turnstile refused the token (missing, expired or already used). Set by src/booking/guard.ts. */
   | { ok: false; reason: "bot_check_failed" }
   /** Too many attempts from one client. Set by src/booking/guard.ts. */
-  | { ok: false; reason: "rate_limited" }
+  | { ok: false; reason: "rate_limited"; retryAfterSeconds: number }
   /** Anything unexpected. The caller logs it. */
   | { ok: false; reason: "error" };
 
@@ -63,7 +67,17 @@ export async function placeBooking(raw: unknown, deps: BookingDeps): Promise<Sub
   const result = await createBooking(raw, deps);
   if (result.ok) {
     const picked = parsed.data.barberId === "any" ? "?barber=any" : "";
-    return { ok: true, path: `/book/confirmed/${result.manageToken}${picked}` };
+    const path = `/book/confirmed/${result.manageToken}${picked}`;
+    if (!result.repeated) return { ok: true, path };
+    return {
+      ok: true,
+      path,
+      repeat: {
+        startsAt: result.startsAt.toISOString(),
+        endsAt: result.endsAt.toISOString(),
+        barberId: result.barberId,
+      },
+    };
   }
 
   switch (result.reason) {

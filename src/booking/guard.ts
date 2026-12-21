@@ -9,7 +9,8 @@ import type { Db } from "./queries";
 
 export type GuardResult =
   | { ok: true }
-  | { ok: false; reason: "rate_limited" | "bot_check_failed" | "error" };
+  | { ok: false; reason: "rate_limited"; retryAfterSeconds: number }
+  | { ok: false; reason: "bot_check_failed" | "error" };
 
 type GuardDeps = {
   db: Db;
@@ -25,7 +26,7 @@ export async function guardBooking(raw: unknown, deps: GuardDeps): Promise<Guard
 
   const keyHash = clientKeyHash(secret, "booking", clientAddress(deps.headers, env));
   const limit = await hitRateLimit({ db: deps.db, now: deps.now, scope: "booking", keyHash, prune: true });
-  if (!limit.allowed) return { ok: false, reason: "rate_limited" };
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds };
 
   const token =
     typeof raw === "object" && raw !== null && "turnstileToken" in raw

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   bookableDates,
   formatDayHeadingAt,
@@ -11,7 +11,7 @@ import {
 } from "@/booking/display";
 import type { FieldErrors } from "@/booking/submit";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { SHOP } from "@/lib/shop";
 import { submitBooking } from "./actions";
 import { StepBarber } from "./step-barber";
@@ -39,7 +39,10 @@ type Props = {
 };
 
 /** What is wrong with the whole form, apart from single fields. */
-type FormAlert = "error" | "rate_limited" | "bot_check";
+type FormAlert = "error" | "rate_limited" | "bot_check" | "earlier_booking";
+
+/** A booking from an earlier try of this same submission, found when the customer retried. */
+type EarlierBooking = { path: string; barberName: string | null; day: string; time: string };
 
 const BOT_WAIT_MS = 15_000;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -73,6 +76,8 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const [formAlert, setFormAlert] = useState<FormAlert | null>(null);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState(60);
+  const [earlier, setEarlier] = useState<EarlierBooking | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -107,18 +112,23 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const effectiveDate = date && date >= bookable.first && date <= bookable.last ? date : bookable.first;
 
   // The step is in the URL (?step=2), so the browser's Back button goes one step.
-  const requested = Number(search.get("step")) || 1;
+  // Only a whole number counts: ?step=1.5 or ?step=abc is the first step.
+  const rawStep = search.get("step");
+  const parsedStep = Number(rawStep);
+  const requested = Number.isInteger(parsedStep) && parsedStep >= 1 ? parsedStep : 1;
   const maxStep = !service ? 1 : !startsAt ? 3 : 4;
   const step = Math.min(Math.max(requested, 1), maxStep);
 
   useEffect(() => {
-    // A link to a step that cannot be reached yet shows the nearest one. Only
-    // correct a URL that still says what this render saw: when a handler has
-    // just pushed another step, the search params lag one render behind.
-    if (requested === step) return;
-    const live = Number(new URLSearchParams(window.location.search).get("step")) || 1;
-    if (live === requested) window.history.replaceState(null, "", `?step=${step}`);
-  }, [requested, step]);
+    // A link to a step that cannot be reached yet (or that is not a whole
+    // number) shows the nearest one. Only correct a URL that still says what
+    // this render saw: when a handler has just pushed another step, the search
+    // params lag one render behind.
+    if (rawStep === null || rawStep === String(step)) return;
+    if (new URLSearchParams(window.location.search).get("step") === rawStep) {
+      window.history.replaceState(null, "", `?step=${step}`);
+    }
+  }, [rawStep, step]);
 
   useEffect(() => {
     // Which step came before, so Back can use the browser history when it can.
@@ -128,19 +138,28 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
     }
   }, [step]);
 
+  const onPop = useEffectEvent(() => {
+    stopWaiting(); // the browser's Back or Forward also leaves a pending booking behind
+    setMoved(true);
+  });
+
   useEffect(() => {
     // The browser's own Back and Forward also move focus to the new heading.
-    const onPop = () => setMoved(true);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // "Book, then wait for the token" belongs to the details step. Whenever the
+  // customer leaves it (Back, Change, the browser's Back), the pending booking
+  // is dropped, so it cannot book a time they have since changed.
   function goTo(next: number) {
+    stopWaiting();
     setMoved(true);
     window.history.pushState(null, "", `?step=${next}`);
   }
 
   function goBack() {
+    stopWaiting();
     setMoved(true);
     if (previousStep.current === step - 1) window.history.back();
     else window.history.pushState(null, "", `?step=${step - 1}`);
@@ -185,6 +204,8 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
 
   function newBotCheck() {
     stopWaiting();
+    // Retrying clears the old bot check alert but not other errors.
+    setFormAlert((current) => (current === "bot_check" ? null : current));
     setToken(null);
     setBotStatus("loading");
     setBotAttempt((n) => n + 1);
@@ -202,6 +223,7 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
     if (submitting || waiting) return;
     const errors = validate(details);
     setFormAlert(null);
+    setEarlier(null);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       setFocusSignal((n) => n + 1);
@@ -247,6 +269,31 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
     }
 
     if (result.ok) {
+      const repeat = result.repeat;
+      const asked = new Date(startsAt);
+      const askedEnd = new Date(asked.getTime() + service.durationMinutes * 60_000);
+      if (
+        repeat &&
+        (repeat.startsAt !== asked.toISOString() ||
+          repeat.endsAt !== askedEnd.toISOString() ||
+          (effectiveBarberId !== "any" && repeat.barberId !== effectiveBarberId))
+      ) {
+        // An earlier try of this submission did book, and its answer never
+        // arrived. That is not what the customer is asking for now, so say so
+        // instead of sending them to a booking they did not just choose.
+        const when = new Date(repeat.startsAt);
+        setEarlier({
+          path: result.path,
+          barberName: barbers.find((b) => b.id === repeat.barberId)?.name ?? null,
+          day: formatDayHeadingAt(when),
+          time: formatTime(when),
+        });
+        setFormAlert("earlier_booking");
+        setSubmitting(false);
+        newBotCheck();
+        setFocusSignal((n) => n + 1);
+        return;
+      }
       // A full page load, not a client navigation: Cloudflare's script stays in
       // memory across a client navigation, and the private confirmation page
       // must load no third-party scripts. Stays "Booking…" until the page changes.
@@ -286,6 +333,7 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
         setFocusSignal((n) => n + 1);
         return;
       case "rate_limited":
+        setRetryAfterSeconds(result.retryAfterSeconds);
         setFormAlert("rate_limited");
         setFocusSignal((n) => n + 1);
         return;
@@ -403,10 +451,42 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
           : `Booking is not available right now. Please call the shop at ${SHOP.phone}.`}
       </Alert>
     );
+  } else if (formAlert === "earlier_booking" && earlier) {
+    alert = (
+      <Alert
+        tone="warning"
+        role="alert"
+        title="An earlier try of this booking went through"
+        actions={
+          <div className="flex flex-col gap-3">
+            <a href={earlier.path} className={buttonClass("secondary")}>
+              Open that booking
+            </a>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // A new submission, so the time shown above is booked as well.
+                submissionId.current = null;
+                setEarlier(null);
+                setFormAlert(null);
+              }}
+            >
+              Book the new time as well
+            </Button>
+          </div>
+        }
+      >
+        Your connection dropped before we could tell you. You are booked{" "}
+        {earlier.barberName ? `with ${earlier.barberName} ` : ""}at {earlier.time} on {earlier.day}. If you
+        want the time you just picked instead, open that booking first. Booking the new time keeps both.
+      </Alert>
+    );
   } else if (formAlert === "rate_limited") {
+    const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
     alert = (
       <Alert tone="danger" role="alert" title="Too many attempts">
-        Please wait a minute, then press Book appointment again.
+        Please wait about {minutes === 1 ? "a minute" : `${minutes} minutes`}, then press Book appointment
+        again.
       </Alert>
     );
   } else if (formAlert === "error") {
