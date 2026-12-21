@@ -50,3 +50,18 @@ Run one `pnpm test:db` at a time against a database. Two runs at once would rese
 The error shows at most the host name, never the full URL or password, so a real connection string pasted by mistake does not end up in logs.
 
 In CI, the workflow starts a `postgres:18` service container and maps it to the runner's `localhost:54329`, so the same guard applies.
+
+## Databases in the test container
+
+The Docker container from `docker-compose.yml` holds three databases. All are in
+memory and gone when the container stops.
+
+| Database | Used by | Reset |
+|---|---|---|
+| `barbershop_test` | `pnpm test:db` | by the tests |
+| `barbershop_e2e` | the Playwright tests (build step 4.6) | a script drops and recreates it before each run |
+| `barbershop_walk` | walking through the screens by hand | never; create it again after a restart |
+
+Never point `DATABASE_URL` of a hand-started dev server at Neon for this. Set the
+variables inline for the one command, with the local URL.
+
