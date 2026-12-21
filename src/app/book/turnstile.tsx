@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-// Cloudflare Turnstile, rendered explicitly into a reserved 65 px box
+// Cloudflare Turnstile, rendered explicitly into a box that takes no space
 // (https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/).
-// Cloudflare draws the widget and decides its size, so this only reserves space
-// and reports what happened. The script loads here and nowhere else: not on the
+// Cloudflare draws the widget and decides its size, so this only gives it
+// room (65 px) while a challenge shows, and reports what happened. The widget
+// is invisible otherwise, so there is no permanent gap. The script loads here and nowhere else: not on the
 // confirmation page. A token lasts 300 seconds and can be checked once, so the
 // parent asks for a new widget (`attempt`) after every submit and every failure.
 //
@@ -67,6 +68,7 @@ type Props = {
 
 export function Turnstile({ siteKey, attempt, onToken, onStatus }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const [interactive, setInteractive] = useState(false);
   const callbacks = useRef({ onToken, onStatus });
   useEffect(() => {
     callbacks.current = { onToken, onStatus };
@@ -80,6 +82,7 @@ export function Turnstile({ siteKey, attempt, onToken, onStatus }: Props) {
 
     const report = (status: TurnstileStatus, token: string | null) => {
       if (cancelled) return;
+      setInteractive(false);
       callbacks.current.onToken(token);
       callbacks.current.onStatus(status);
     };
@@ -94,6 +97,12 @@ export function Turnstile({ siteKey, attempt, onToken, onStatus }: Props) {
           appearance: "interaction-only",
           // Tell the visitor when the token ran out, instead of renewing silently.
           "refresh-expired": "manual",
+          "before-interactive-callback": () => {
+            if (!cancelled) setInteractive(true);
+          },
+          "after-interactive-callback": () => {
+            if (!cancelled) setInteractive(false);
+          },
           callback: (token: string) => report("ready", token),
           "error-callback": () => report("failed", null),
           "expired-callback": () => report("expired", null),
@@ -105,10 +114,19 @@ export function Turnstile({ siteKey, attempt, onToken, onStatus }: Props) {
 
     return () => {
       cancelled = true;
+      setInteractive(false);
       if (widgetId) window.turnstile?.remove(widgetId);
     };
   }, [siteKey, attempt]);
 
-  // Reserved so the form does not jump when the widget appears.
-  return <div ref={box} className="min-h-[65px]" />;
+  return (
+    // Inside a flex column with a gap: -mt-5 cancels the gap of the empty item.
+    <div className={interactive ? "" : "-mt-5"}>
+      {/* Read out when a challenge appears, so it is not missed. */}
+      <p role="status" className={interactive ? "mb-2 font-semibold" : "sr-only"}>
+        {interactive ? "Please complete the bot check below." : ""}
+      </p>
+      <div ref={box} className={interactive ? "min-h-[65px]" : ""} />
+    </div>
+  );
 }

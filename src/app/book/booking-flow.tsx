@@ -41,6 +41,7 @@ type Props = {
 /** What is wrong with the whole form, apart from single fields. */
 type FormAlert = "error" | "rate_limited" | "bot_check";
 
+const BOT_WAIT_MS = 15_000;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_SHAPE = /^[0-9+()\-.\s]+$/;
 
@@ -83,9 +84,16 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const [botAttempt, setBotAttempt] = useState(0);
   const [waiting, setWaiting] = useState(false);
   const waitingRef = useRef(false);
+  const waitTimer = useRef<number | null>(null);
   const submissionId = useRef<string | null>(null);
   const seenStep = useRef(1);
   const previousStep = useRef(1);
+
+  useEffect(() => {
+    return () => {
+      if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
+    };
+  }, []);
 
   // Everything that depends on today comes from the server's clock.
   const now = new Date(serverNow);
@@ -164,9 +172,15 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
 
   // A token can be checked once and lasts 5 minutes: after every submit and
   // every failure the widget is rendered again for a fresh one.
-  function newBotCheck() {
+  function stopWaiting() {
+    if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
+    waitTimer.current = null;
     waitingRef.current = false;
     setWaiting(false);
+  }
+
+  function newBotCheck() {
+    stopWaiting();
     setToken(null);
     setBotStatus("loading");
     setBotAttempt((n) => n + 1);
@@ -175,8 +189,7 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   function handleToken(next: string | null) {
     setToken(next);
     if (next && waitingRef.current) {
-      waitingRef.current = false;
-      setWaiting(false);
+      stopWaiting();
       void submit(next);
     }
   }
@@ -198,6 +211,12 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
       // Still checking. Book as soon as the check passes.
       waitingRef.current = true;
       setWaiting(true);
+      // Give up after 15 seconds: the bot check failed alert has a retry button.
+      waitTimer.current = window.setTimeout(() => {
+        stopWaiting();
+        setBotStatus("failed");
+        setFocusSignal((n) => n + 1);
+      }, BOT_WAIT_MS);
       return;
     }
     void submit(token);
@@ -401,14 +420,7 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
       focusSignal={focusSignal}
       submitting={submitting || waiting}
       onSubmit={requestSubmit}
-      botSlot={
-        <div>
-          <Turnstile siteKey={siteKey} attempt={botAttempt} onToken={handleToken} onStatus={setBotStatus} />
-          {botStatus === "loading" && siteKey ? (
-            <p className="text-sm leading-5 text-muted">Running the bot check…</p>
-          ) : null}
-        </div>
-      }
+      botSlot={<Turnstile siteKey={siteKey} attempt={botAttempt} onToken={handleToken} onStatus={setBotStatus} />}
     />
   );
 }
