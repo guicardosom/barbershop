@@ -33,6 +33,23 @@ export async function getActiveService(db: Executor, serviceId: string) {
   return service;
 }
 
+/**
+ * Active services for the booking screen (F1). There is no sort column yet:
+ * oldest first, then by name, so the order is stable.
+ */
+export async function listActiveServices(db: Executor) {
+  return db
+    .select({
+      id: services.id,
+      name: services.name,
+      durationMinutes: services.durationMinutes,
+      priceCents: services.priceCents,
+    })
+    .from(services)
+    .where(eq(services.active, true))
+    .orderBy(asc(services.createdAt), asc(services.name));
+}
+
 const offersService = (serviceId: string) => sql`EXISTS (
   SELECT 1 FROM ${barberServices}
   WHERE ${barberServices.barberId} = ${barbers.id}
@@ -61,6 +78,15 @@ export async function barberLoads(
     .groupBy(barbers.id, barbers.name)
     .orderBy(asc(barbers.name));
   return rows;
+}
+
+/** Active barbers who offer the service, by name, for the barber choice. */
+export async function listBarbersForService(db: Executor, serviceId: string) {
+  return db
+    .select({ id: barbers.id, name: barbers.name })
+    .from(barbers)
+    .where(and(eq(barbers.active, true), offersService(serviceId)))
+    .orderBy(asc(barbers.name));
 }
 
 export async function barberOffersService(db: Executor, barberId: string, serviceId: string) {
