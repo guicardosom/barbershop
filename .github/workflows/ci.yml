@@ -69,8 +69,14 @@ jobs:
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: E2E smoke test
+      # Builds the app, starts it on port 3100 and creates the barbershop_e2e
+      # database in the service container above. Cloudflare's public test keys
+      # are written in e2e/support/env.ts; nothing here is a secret. The server
+      # checks the test token with Cloudflare, so the runner needs internet.
+      - name: End-to-end tests
         run: pnpm test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://test:test@localhost:54329/barbershop_test
 
       - name: Upload Playwright report on failure
         if: failure()
