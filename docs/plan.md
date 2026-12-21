@@ -167,7 +167,7 @@ All version 1 decisions are made. The build order below applies them.
 
 - **Time.** Instants (appointments, time off) are stored as `timestamptz` in UTC. Working hours are shop-local wall-clock times (`time`, meaning America/Toronto), so "9 am" stays 9 am across daylight saving. Step 3 converts them to UTC for each date.
 - **Weekdays** use Luxon's convention: 1 to 7, Monday = 1. Never 0 to 6.
-- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table.
+- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table. Rows that touch or overlap (09:00–10:00 and 10:00–11:00) count as one period, so a service can run across them.
 - **Appointment status:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
 - **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
 - **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
@@ -184,7 +184,7 @@ All version 1 decisions are made. The build order below applies them.
 - **Booking window:** customers book at least 1 hour and at most 30 days ahead. Walk-ins are not limited by this.
 - **Any barber:** among the barbers who offer the service and are free, pick the one with the fewest appointments that day (cancelled ones not counted). Ties go by barber name. The barbers are tried one at a time in that order, each under its own row lock; if one turns out to be busy once locked (a booking or time off just landed), the next is tried. "Slot just taken" comes only when none is left.
 - **Reschedule:** updates the same appointment, so the private link stays the same. The new time follows the booking window. The price is kept unless the service changes.
-- **Repeat submits:** the booking form sends a one-time submission ID, stored unique on the appointment. A double tap or a retried request returns the first booking instead of a "slot taken" message or, with "any barber", a second booking.
+- **Repeat submits:** the booking form sends a one-time submission ID, stored on the appointment as a unique SHA-256 hash. A repeat gets the first booking's manage link back, so only the hash is kept: reading the database is not enough to replay a submission. A double tap or a retried request returns the first booking instead of a "slot taken" message or, with "any barber", a second booking.
 
 ### Security and privacy
 
