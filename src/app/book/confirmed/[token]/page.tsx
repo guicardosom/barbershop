@@ -13,7 +13,9 @@ import { SHOP } from "@/lib/shop";
 // The private confirmation page. The token in the link is the only way in, so
 // this page loads no third-party scripts, is not cached or indexed, and sends no
 // Referer (headers in next.config.ts). An unknown token gets the same generic
-// not-found page as any other missing URL.
+// not-found page as any other missing URL. Its status is 200, on purpose: with
+// Cache Components the lookup runs after the static shell is sent, so the status
+// cannot change (docs/deploy.md, "Logs and private links"). The page is noindex.
 export const metadata: Metadata = {
   title: "Booking confirmed",
   robots: { index: false, follow: false },
@@ -44,8 +46,8 @@ async function Confirmation({
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
       <div>
-        <span className="grid size-16 place-items-center rounded-full border-2 border-pine bg-pine-soft">
-          <CheckIcon className="size-8 text-pine" />
+        <span className="grid size-[60px] place-items-center rounded-full border-2 border-pine bg-pine-soft">
+          <CheckIcon className="size-9 text-pine" />
         </span>
         <h1 className="mt-4">You&apos;re booked</h1>
       </div>
@@ -63,7 +65,7 @@ async function Confirmation({
           note={`${formatTimeRange(booking.startsAt, booking.endsAt)} (Toronto time)`}
         />
         <Row label="Price" value={formatPrice(booking.priceCents)} note="Pay in the shop" />
-        {booking.customerName ? <Row label="Booked for" value={booking.customerName} last /> : null}
+        {booking.customerName ? <Row label="Booked for" value={booking.customerName} /> : null}
       </dl>
 
       <div className="rounded-card bg-sand p-4">
@@ -87,15 +89,13 @@ function Row({
   label,
   value,
   note,
-  last,
 }: {
   label: string;
   value: string;
   note?: string;
-  last?: boolean;
 }) {
   return (
-    <div className={`py-3 ${last ? "" : "border-b border-line"}`}>
+    <div className="border-b border-line py-3">
       <dt className="text-muted">{label}</dt>
       <dd className="font-semibold">{value}</dd>
       {note ? <dd className="text-muted">{note}</dd> : null}

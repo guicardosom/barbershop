@@ -201,7 +201,7 @@ If you add or change an environment variable after the first deploy, redeploy fo
 
 The confirmation page lives at `/book/confirmed/<token>`, and the token is the customer's private key to their booking. **Vercel's request logs record URL paths**, so the token is in those logs for as long as Vercel keeps them, and anyone who can read the project's logs can open those bookings. Treat log access like database access: give it only to people who need it, and do not paste log lines into issues or chats.
 
-The app itself never logs a token, and `src/lib/log-error.ts` logs only an error's type and Postgres code. The confirmation page also sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, and loads no third-party scripts. Step 5 adds the same private link to emails and the cancel and reschedule page, which has the same exposure.
+The app itself never logs a token, and `src/lib/log-error.ts` logs only an error's type and Postgres code. The confirmation page also sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, and loads no third-party scripts. An unknown token shows the generic not-found page with status **200**, not 404. That is deliberate: the page is streamed after its static shell, so the status cannot change once the lookup runs. The page is `noindex`, so search engines drop it. Step 5 adds the same private link to emails and the cancel and reschedule page, which has the same exposure.
 
 ## Troubleshooting
 
