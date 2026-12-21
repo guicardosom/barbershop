@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   bookableDates,
@@ -64,11 +64,10 @@ function validate(details: Details): FieldErrors {
   return errors;
 }
 
-export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Props) {
-  const router = useRouter();
+export function BookingFlow({ services: allServices, barbersByService: allBarbers, nowIso, siteKey }: Props) {
   const search = useSearchParams();
 
-  const [serviceId, setServiceId] = useState<string | null>(services[0]?.id ?? null);
+  const [serviceId, setServiceId] = useState<string | null>(allServices[0]?.id ?? null);
   const [barberId, setBarberId] = useState("any");
   const [date, setDate] = useState<string | null>(null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
@@ -83,6 +82,10 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const [refreshKey, setRefreshKey] = useState(0);
   const [serverNow, setServerNow] = useState(nowIso);
   const [moved, setMoved] = useState(false);
+  // What the server said is no longer available during this visit. The lists
+  // are not fetched again: a router.refresh() racing with the step change
+  // sometimes made Next reload the whole page and lose the customer's details.
+  const [gone, setGone] = useState<{ services: string[]; barbers: string[] }>({ services: [], barbers: [] });
 
   const [token, setToken] = useState<string | null>(null);
   const [botStatus, setBotStatus] = useState<TurnstileStatus>("loading");
@@ -104,8 +107,11 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const now = new Date(serverNow);
   const bookable = bookableDates(now);
 
+  const services = allServices.filter((s) => !gone.services.includes(s.id));
   const service = services.find((s) => s.id === serviceId) ?? null;
-  const barbers = service ? (barbersByService[service.id] ?? []) : [];
+  const barbers = service
+    ? (allBarbers[service.id] ?? []).filter((b) => !gone.barbers.includes(`${service.id}|${b.id}`))
+    : [];
   const barber = barberId === "any" ? null : (barbers.find((b) => b.id === barberId) ?? null);
   const effectiveBarberId = barber ? barber.id : "any";
   const barberLabel = barber?.name ?? "Any barber";
@@ -270,17 +276,11 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
 
     if (result.ok) {
       const repeat = result.repeat;
-      const asked = new Date(startsAt);
-      const askedEnd = new Date(asked.getTime() + service.durationMinutes * 60_000);
-      if (
-        repeat &&
-        (repeat.startsAt !== asked.toISOString() ||
-          repeat.endsAt !== askedEnd.toISOString() ||
-          (effectiveBarberId !== "any" && repeat.barberId !== effectiveBarberId))
-      ) {
+      if (repeat && !repeat.matches) {
         // An earlier try of this submission did book, and its answer never
-        // arrived. That is not what the customer is asking for now, so say so
-        // instead of sending them to a booking they did not just choose.
+        // arrived. The server compared it with this request (service, time,
+        // barber and details) and it differs, so say so instead of sending the
+        // customer to a booking they did not just choose.
         const when = new Date(repeat.startsAt);
         setEarlier({
           path: result.path,
@@ -324,7 +324,13 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
         break;
       case "unavailable":
         setNotice({ kind: "unavailable" });
-        router.refresh(); // fresh services and barbers
+        if (result.what === "service") {
+          setGone((g) => ({ ...g, services: [...g.services, service.id] }));
+        } else if (effectiveBarberId !== "any") {
+          const key = `${service.id}|${effectiveBarberId}`;
+          setGone((g) => ({ ...g, barbers: [...g.barbers, key] }));
+          setBarberId("any");
+        }
         setStartsAt(null);
         goTo(result.what === "service" ? 1 : 2);
         return;
@@ -491,7 +497,8 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   } else if (formAlert === "error") {
     alert = (
       <Alert tone="danger" role="alert" title="Something went wrong on our side">
-        Your booking was not made. Try again, or call the shop at {SHOP.phone}.
+        We could not confirm your booking. Press Book appointment to try again: if it already went
+        through, you will be taken to it. Or call the shop at {SHOP.phone}.
       </Alert>
     );
   }

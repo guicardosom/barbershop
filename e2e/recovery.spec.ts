@@ -1,9 +1,11 @@
 // What the customer sees when something goes wrong, and how they get back.
 import {
   BARBER_IDS,
+  HAIRCUT_ID,
   bookElsewhere,
   countAppointments,
   deactivateBarber,
+  deactivateService,
   removeWorkingHours,
   restoreSeed,
   useUpBookingLimit,
@@ -12,6 +14,7 @@ import {
   alertWithText,
   bookButton,
   fillDetails,
+  findDayWithTimes,
   heading,
   pickTime,
   setTurnstileMode,
@@ -78,10 +81,27 @@ test("a time that is no longer offered sends the customer back to the times", as
   expect(await countAppointments()).toBe(0);
 });
 
+/** Marks the page, and counts full page loads from now on. A reload would lose the form. */
+async function watchForReloads(page: import("@playwright/test").Page) {
+  const loads: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) loads.push(request.url());
+  });
+  await page.evaluate(() => {
+    (window as unknown as { __sameDocument: boolean }).__sameDocument = true;
+  });
+  return {
+    loads,
+    stillSameDocument: () =>
+      page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true),
+  };
+}
+
 test("a barber who leaves mid-flow sends the customer back to the barbers", async ({ page }) => {
   await toDetails(page, { barber: "Marco" });
   await fillDetails(page);
   await deactivateBarber(BARBER_IDS.marco);
+  const reloads = await watchForReloads(page);
 
   await bookButton(page).click();
 
@@ -90,6 +110,34 @@ test("a barber who leaves mid-flow sends the customer back to the barbers", asyn
   await expect(page.getByText("Pick again. Your details are saved.")).toBeVisible();
   await expect(page.getByRole("radio", { name: /Marco/ })).toHaveCount(0);
   expect(await countAppointments()).toBe(0);
+
+  // The details really are saved: no page reload, and the form is still filled.
+  await page.getByRole("radio", { name: /Any barber/ }).check({ force: true });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await findDayWithTimes(page);
+  await pickTime(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(heading(page)).toHaveText("Your details");
+  await expect(page.getByLabel("Full name")).toHaveValue("Alex Rivera");
+  expect(await reloads.stillSameDocument()).toBe(true);
+  expect(reloads.loads).toEqual([]);
+});
+
+test("a service that is withdrawn mid-flow sends the customer back to the services", async ({ page }) => {
+  await toDetails(page);
+  await fillDetails(page);
+  await deactivateService(HAIRCUT_ID);
+  const reloads = await watchForReloads(page);
+
+  await bookButton(page).click();
+
+  await expect(heading(page)).toHaveText("Choose a service");
+  await expect(page.getByText("That service or barber is no longer available")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^Haircut 30 min/ })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Beard trim/ })).toHaveCount(1);
+  expect(await countAppointments()).toBe(0);
+  expect(await reloads.stillSameDocument()).toBe(true);
+  expect(reloads.loads).toEqual([]);
 });
 
 test("too many attempts: the customer is told to wait, and nothing is booked", async ({ page }) => {
@@ -224,6 +272,28 @@ test("a lost answer, then the same choices: the retry opens the booking that was
   await bookButton(page).click();
   await expect(page).toHaveURL(/\/book\/confirmed\//);
   expect(await countAppointments()).toBe(1); // not booked twice
+});
+
+test("a lost answer, then other details: the customer is told, not sent to the old booking", async ({ page }) => {
+  await stubTurnstile(page, "pass");
+  await toDetails(page);
+  await fillDetails(page);
+  await loseTheNextAnswer(page);
+  await bookButton(page).click();
+  // The booking was made, so the message must not say it was not.
+  const failed = alertWithText(page, "Something went wrong on our side");
+  await expect(failed).toBeVisible();
+  await expect(failed).toContainText("We could not confirm your booking");
+  await expect(failed).not.toContainText("was not made");
+  expect(await countAppointments()).toBe(1);
+
+  await page.getByLabel("Email").fill("someone.else@example.com"); // same time, same barber
+  await expect.poll(() => tokensIssued(page)).toBeGreaterThan(1);
+  await bookButton(page).click();
+
+  await expect(alertWithText(page, "An earlier try of this booking went through")).toBeVisible();
+  await expect(page).toHaveURL(/step=4/);
+  expect(await countAppointments()).toBe(1); // still only the first booking
 });
 
 test("a lost answer, then other choices: the customer is told, and decides", async ({ page }) => {

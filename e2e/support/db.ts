@@ -59,6 +59,10 @@ export async function deactivateBarber(barberId: string) {
   await withOwner((client) => client.query("UPDATE barbers SET active = false WHERE id = $1", [barberId]));
 }
 
+export async function deactivateService(serviceId: string) {
+  await withOwner((client) => client.query("UPDATE services SET active = false WHERE id = $1", [serviceId]));
+}
+
 /**
  * Uses up the booking limit for the one shared key the local server sees
  * (no Vercel, so no client address), in this and the next window.
