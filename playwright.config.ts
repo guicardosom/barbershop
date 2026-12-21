@@ -24,13 +24,16 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,
-  retries: isCI ? 1 : 0,
+  // No retries, in CI too: a test that fails once is a flaky test, and a retry
+  // would hide it.
+  retries: 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: isCI ? "github" : "list",
   use: {
     baseURL: E2E_BASE_URL,
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   projects: [
     {
@@ -68,6 +71,8 @@ export default defineConfig({
       RATE_LIMIT_SECRET: E2E_RATE_LIMIT_SECRET,
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
       TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET,
+      // Answers Cloudflare's siteverify locally, so the suite needs no internet.
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/siteverify-stub.cjs`.trim(),
     },
   },
 });
