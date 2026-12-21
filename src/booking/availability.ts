@@ -42,6 +42,37 @@ function overlaps(start: number, end: number, busy: Busy[]): boolean {
   return busy.some((b) => start < b.endsAt.getTime() && b.startsAt.getTime() < end);
 }
 
+/**
+ * The date's working-hours rows as shop-local periods, with rows that touch or
+ * overlap merged: 09:00-10:00 and 10:00-11:00 are one period, so a service can
+ * run across 10:00. Only a real gap between rows is a break.
+ */
+function openPeriods(
+  date: string,
+  weekday: number,
+  hours: WorkingWindow[],
+): { open: DateTime; close: DateTime }[] {
+  const periods = hours
+    .filter((window) => window.weekday === weekday)
+    .map((window) => ({
+      open: DateTime.fromISO(`${date}T${window.start}`, { zone: SHOP_ZONE }),
+      close: DateTime.fromISO(`${date}T${window.end}`, { zone: SHOP_ZONE }),
+    }))
+    .filter(({ open, close }) => open.isValid && close.isValid && open < close)
+    .sort((a, b) => a.open.toMillis() - b.open.toMillis());
+
+  const merged: { open: DateTime; close: DateTime }[] = [];
+  for (const period of periods) {
+    const last = merged.at(-1);
+    if (last && period.open <= last.close) {
+      if (period.close > last.close) last.close = period.close;
+    } else {
+      merged.push({ ...period });
+    }
+  }
+  return merged;
+}
+
 /** Slot starts (UTC) that are free on the date, ascending. */
 export function freeSlots(input: AvailabilityInput): Date[] {
   const { date, hours, durationMinutes, timeOff, appointments, now } = input;
@@ -58,12 +89,7 @@ export function freeSlots(input: AvailabilityInput): Date[] {
   const durationMs = durationMinutes * 60_000;
 
   const starts = new Set<number>();
-  for (const window of hours) {
-    if (window.weekday !== day.weekday) continue;
-    const open = DateTime.fromISO(`${date}T${window.start}`, { zone: SHOP_ZONE });
-    const close = DateTime.fromISO(`${date}T${window.end}`, { zone: SHOP_ZONE });
-    if (!open.isValid || !close.isValid || open >= close) continue;
-
+  for (const { open, close } of openPeriods(date, day.weekday, hours)) {
     // First quarter hour at or after opening, in shop-local time.
     const minute = open.minute % SLOT_MINUTES;
     let slot = open.set({ second: 0, millisecond: 0 });

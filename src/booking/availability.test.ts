@@ -38,6 +38,16 @@ describe("freeSlots", () => {
     ]);
   });
 
+  it("lets a service run across rows that touch or overlap", () => {
+    const hours = [
+      { weekday: 2, start: "10:00", end: "11:00" },
+      { weekday: 2, start: "09:00", end: "10:00" },
+      { weekday: 2, start: "10:30", end: "10:45" },
+    ];
+    const slots = iso(freeSlots(input({ hours, durationMinutes: 60 })));
+    expect(slots).toEqual(["14:00", "14:15", "14:30", "14:45", "15:00"]);
+  });
+
   it("does not offer a service longer than the time left", () => {
     expect(iso(freeSlots(input({ durationMinutes: 50 })))).toEqual([
       "14:00", "14:15", "14:30", "14:45", "15:00",
