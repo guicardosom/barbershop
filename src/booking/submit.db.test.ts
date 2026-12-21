@@ -89,7 +89,7 @@ describe("placeBooking", () => {
     const again = await placeBooking(raw, deps());
     expect(first).toMatchObject({ ok: true });
     expect("repeat" in first).toBe(false); // a first booking is not a repeat
-    expect(again).toMatchObject({ ok: true, path: first.ok ? first.path : "" });
+    expect(again).toMatchObject({ ok: true, path: first.ok ? first.path : "", repeat: { matches: true } });
   });
 
   it("says what the first booking was when the same submission comes back with other choices", async () => {
@@ -103,6 +103,7 @@ describe("placeBooking", () => {
       startsAt: new Date(SLOT).toISOString(),
       endsAt: new Date(new Date(SLOT).getTime() + 30 * 60_000).toISOString(),
       barberId: danaId,
+      matches: false,
     });
     expect(await owner.select().from(appointments)).toHaveLength(1);
   });

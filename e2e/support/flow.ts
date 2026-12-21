@@ -103,12 +103,28 @@ export async function chooseBarber(page: Page, name = "Any barber") {
  */
 export async function findDayWithTimes(page: Page, minTimes = 6) {
   const times = page.locator("input[name=time]");
+  const strip = page.getByRole("group", { name: /^Days,/ });
+  const days = strip.getByRole("button");
   for (let i = 0; i < 14; i++) {
     await expect(page.getByText("Loading times…")).toBeHidden();
     if ((await times.count()) >= minTimes) return;
-    await page.getByRole("button", { name: /Next day/ }).click();
+
+    // Go to the next day with the week strip. The "Next day" button exists only
+    // on a day with no times at all, so it cannot be used for a day with a few.
+    const labels = await days.evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-pressed")),
+    );
+    const pressed = labels.indexOf("true");
+    if (pressed >= 0 && pressed < labels.length - 1) {
+      await days.nth(pressed + 1).click();
+    } else {
+      const week = await strip.getAttribute("aria-label");
+      await page.getByRole("button", { name: "Next week" }).click();
+      await expect(strip).not.toHaveAttribute("aria-label", week!);
+      await days.first().click();
+    }
   }
-  throw new Error("No day with times in the next 14 days");
+  throw new Error("No day with enough times in the next 14 days");
 }
 
 /** Picks the time at `index` and returns its start label and ISO instant. */

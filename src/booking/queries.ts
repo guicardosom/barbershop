@@ -7,6 +7,7 @@ import {
   appointments,
   barberServices,
   barbers,
+  customers,
   services,
   timeOff,
   workingHours,
@@ -162,10 +163,15 @@ export async function findBySubmission(db: Executor, submissionId: string) {
     .select({
       id: appointments.id,
       barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      customerName: customers.name,
+      customerEmail: customers.email,
+      customerPhone: customers.phone,
     })
     .from(appointments)
+    .leftJoin(customers, eq(customers.id, appointments.customerId))
     .where(eq(appointments.submissionHash, submissionHash(submissionId)));
   return row;
 }

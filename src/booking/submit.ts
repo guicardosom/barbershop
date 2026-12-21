@@ -15,10 +15,15 @@ export type SubmitResult =
    * picked for the customer; the booking does not record that choice.
    *
    * `repeat` is set only when this submission had already booked (a retry after
-   * a lost answer): it says what the first booking was, so the screen can tell
-   * the customer when that is not what they are asking for now.
+   * a lost answer): it says what the first booking was. `matches` is false when
+   * the customer changed the service, time, barber or their details since, so
+   * the screen tells them instead of opening a booking they did not just ask for.
    */
-  | { ok: true; path: string; repeat?: { startsAt: string; endsAt: string; barberId: string } }
+  | {
+      ok: true;
+      path: string;
+      repeat?: { startsAt: string; endsAt: string; barberId: string; matches: boolean };
+    }
   /** The form fields to mark. Empty if the fault is not in a field (a bad service id, say). */
   | { ok: false; reason: "invalid_input"; fieldErrors: FieldErrors }
   /** Someone booked that time first. Back to the time list. */
@@ -76,6 +81,7 @@ export async function placeBooking(raw: unknown, deps: BookingDeps): Promise<Sub
         startsAt: result.startsAt.toISOString(),
         endsAt: result.endsAt.toISOString(),
         barberId: result.barberId,
+        matches: result.matchesRequest,
       },
     };
   }

@@ -37,6 +37,13 @@ export type Booking = {
   manageToken: string;
   /** True when this submission had already booked: the first booking is returned. */
   repeated: boolean;
+  /**
+   * For a repeat: whether this request asks for what was booked the first time
+   * (same service, time, barber and customer). False means the customer changed
+   * something after an answer was lost, and the screen must say so. A new
+   * booking is always true.
+   */
+  matchesRequest: boolean;
 };
 
 export type BookingResult =
@@ -113,7 +120,7 @@ async function book(raw: unknown, deps: BookingDeps): Promise<BookingResult> {
   const input = parsed.data;
   const { db } = deps;
 
-  const earlier = await repeatOf(deps, input.submissionId);
+  const earlier = await repeatOf(deps, input);
   if (earlier) return earlier;
 
   const service = await getActiveService(db, input.serviceId);
@@ -138,7 +145,7 @@ async function book(raw: unknown, deps: BookingDeps): Promise<BookingResult> {
     if (attempt.kind !== "not_offered") offered = true;
     // A busy slot may be busy with this very submission (a double tap that
     // got there first), so look before moving on or answering "slot taken".
-    const first = await repeatOf(deps, input.submissionId);
+    const first = await repeatOf(deps, input);
     if (first) return first;
   }
   // "Slot taken" only if some barber had this slot; with "any barber", the
@@ -205,6 +212,7 @@ async function tryBarber(
             endsAt,
             manageToken: token,
             repeated: false,
+            matchesRequest: true,
           },
         };
       });
@@ -221,9 +229,17 @@ async function tryBarber(
   }
 }
 
-async function repeatOf(deps: BookingDeps, submissionId: string): Promise<BookingResult | undefined> {
-  const first = await findBySubmission(deps.db, submissionId);
+async function repeatOf(deps: BookingDeps, input: BookingInput): Promise<BookingResult | undefined> {
+  const first = await findBySubmission(deps.db, input.submissionId);
   if (!first) return undefined;
+  const sameText = (a: string | null | undefined, b: string | null | undefined) => (a ?? "") === (b ?? "");
+  const matchesRequest =
+    first.serviceId === input.serviceId &&
+    first.startsAt.getTime() === input.startsAt.getTime() &&
+    (input.barberId === "any" || first.barberId === input.barberId) &&
+    sameText(first.customerName, input.name) &&
+    (first.customerEmail ?? "").toLowerCase() === input.email.toLowerCase() &&
+    sameText(first.customerPhone, input.phone);
   return {
     ok: true,
     appointmentId: first.id,
@@ -232,5 +248,6 @@ async function repeatOf(deps: BookingDeps, submissionId: string): Promise<Bookin
     endsAt: first.endsAt,
     manageToken: manageToken(first.id, deps.secret),
     repeated: true,
+    matchesRequest,
   };
 }
