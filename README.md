@@ -81,7 +81,7 @@ Change the database only through Drizzle migrations: edit `src/db/schema.ts`, ru
 
 ## Continuous integration
 
-GitHub Actions runs lint, type check, unit tests, database tests and the end-to-end tests (both against a Postgres 18 service container) on pushes to `development` and `master`, and on pull requests into them. These checks use a placeholder `DATABASE_URL` and Cloudflare's public test keys, and need no secrets or internet access.
+GitHub Actions runs lint, type check, unit tests, database tests and the end-to-end tests (both against a Postgres 18 service container) on pushes to `development` and `master`, and on pull requests into them. These checks use a placeholder `DATABASE_URL` and Cloudflare's public test keys, and need no secrets. No test calls Cloudflare, but the build downloads two Google fonts, so the runner needs internet.
 
 On pushes to `development` and `master`, a `release` job then migrates that database and triggers the Vercel deployment. It needs the secrets described in [docs/deploy.md](docs/deploy.md#one-time-release-setup), and `production` waits for approval.
 

@@ -71,8 +71,9 @@ jobs:
 
       # Builds the app, starts it on port 3100 and creates the barbershop_e2e
       # database in the service container above. Cloudflare's public test keys
-      # are written in e2e/support/env.ts; nothing here is a secret. No internet
-      # is needed: Cloudflare's script and siteverify answers are stubbed.
+      # are written in e2e/support/env.ts; nothing here is a secret. Cloudflare's
+      # script and siteverify answers are stubbed, so no test calls Cloudflare. The
+      # build still downloads the Google fonts, so the runner needs internet.
       - name: End-to-end tests
         run: pnpm test:e2e
         env:

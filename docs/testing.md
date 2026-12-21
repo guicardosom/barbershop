@@ -62,6 +62,18 @@ memory and gone when the container stops.
 | `barbershop_e2e` | the Playwright tests (build step 4.6) | a script drops and recreates it before each run |
 | `barbershop_walk` | walking through the screens by hand | never; create it again after a restart |
 
+To create `barbershop_walk` (once per container start), in PowerShell from the project folder:
+
+```powershell
+docker compose exec -T test-db psql -U test -d postgres -c "CREATE DATABASE barbershop_walk"
+$env:DATABASE_URL_UNPOOLED = "postgresql://test:test@localhost:54329/barbershop_walk"
+pnpm db:migrate
+$env:DATABASE_URL = "postgresql://test:test@localhost:54329/barbershop_walk"
+pnpm db:seed
+```
+
+Leave both variables set in that window and run `pnpm dev` there. They take priority over `.env.local`, so the app uses the local database. Close the window when you are done, or run `Remove-Item Env:DATABASE_URL, Env:DATABASE_URL_UNPOOLED`; a window that still has them set cannot reach Neon. The app also needs `MANAGE_TOKEN_SECRET`, `RATE_LIMIT_SECRET` and the Turnstile keys, which `.env.local` supplies.
+
 Never point `DATABASE_URL` of a hand-started dev server at Neon for this. Set the
 variables inline for the one command, with the local URL.
 
@@ -71,7 +83,7 @@ variables inline for the one command, with the local URL.
 
 - **Its own database.** `e2e/global-setup.ts` drops and recreates `barbershop_e2e` before every run, migrates it, creates the app's limited login and seeds the shop. The server connects as that login, so the tests also prove the app works with its limited permissions. Between tests the bookings, time off and rate limit counters are emptied (`e2e/support/db.ts`).
 - **Its own server.** It never reuses a server that is already running, and uses port 3100 so it cannot hit your `pnpm dev` server (which points at Neon). It runs the **production build**, like CI. `E2E_DEV=1 pnpm test:e2e` uses the dev server instead: faster to start, but it sometimes reloads the whole page after a server action, which can fail a test.
-- **Cloudflare is stubbed on both sides, and the suite needs no internet.** In the browser, a Playwright route replaces Cloudflare's script (`e2e/support/flow.ts`, `stubTurnstile`) with one that hands back Cloudflare's dummy token, fails, expires or never answers. On the server, `e2e/support/siteverify-stub.cjs` is loaded into the test server only (`NODE_OPTIONS` in `playwright.config.ts`) and answers the `siteverify` request the way Cloudflare's test secret does. The app has no switch for either, and the real Cloudflare network call is not tested. Each local answer logs `[e2e stub] siteverify answered locally` in the run output.
+- **Cloudflare is stubbed on both sides, so no test calls Cloudflare.** In the browser, a Playwright route replaces Cloudflare's script (`e2e/support/flow.ts`, `stubTurnstile`) with one that hands back Cloudflare's dummy token, fails, expires or never answers. On the server, `e2e/support/siteverify-stub.cjs` is loaded into the test server only (`NODE_OPTIONS` in `playwright.config.ts`) and answers the `siteverify` request the way Cloudflare's test secret does. The app has no switch for either, and the real Cloudflare network call is not tested. The **build still needs internet**: the layout loads two Google fonts through `next/font`, and Next downloads them while building. Offline, `pnpm test:e2e` fails before the first test. Each local answer logs `[e2e stub] siteverify answered locally` in the run output.
 - **No retries.** A test that fails once is flaky, and a retry would hide it. Failed tests keep a trace in `test-results/`.
 - **Projects.** `mobile` (360 px) runs everything. `other-timezone` runs the booking, Back and time zone tests with the browser set to Pacific/Auckland. `desktop` (1280 and 768 px) checks the card layout.
 - **What is covered.** A full booking at 360 px, picking the day dynamically; browser Back and Forward going one step; the shop's dates and times in another time zone; slot taken (named barber and any barber), time no longer offered, barber no longer available, too many attempts and field errors; the bot check failing, expiring, not loading, showing a challenge and timing out after 15 seconds; no Cloudflare script on the confirmation page; axe (WCAG 2.1 A and AA) on every main screen and error state.
