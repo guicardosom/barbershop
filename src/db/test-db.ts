@@ -35,7 +35,7 @@ export async function resetAndMigrate(pool: Pool, db: TestDb) {
 export async function truncateAll(pool: Pool) {
   await pool.query(`
     TRUNCATE appointments, customers, time_off, working_hours,
-      barber_services, barbers, services RESTART IDENTITY CASCADE;
+      barber_services, barbers, services, rate_limits RESTART IDENTITY CASCADE;
   `);
 }
 
