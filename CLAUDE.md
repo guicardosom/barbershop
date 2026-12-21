@@ -55,7 +55,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - `pnpm typecheck`: generate Next.js types, then `tsc --noEmit`
 - `pnpm test`: Vitest, run once (`pnpm test:watch` to watch). Runs `*.test.ts` files.
 - `pnpm test:db`: database tests against the local Docker Postgres (see `docs/testing.md`). Runs only `*.db.test.ts` files, so name a database test that way.
-- `pnpm test:e2e`: Playwright smoke tests (starts the dev server itself)
+- `pnpm test:e2e`: Playwright end-to-end tests. Needs the Docker Postgres. Recreates the `barbershop_e2e` database, builds the app and runs it on port 3100 (see `docs/testing.md`).
 - `pnpm db:generate`: create a migration from `src/db/schema.ts`
 - `pnpm db:migrate`: apply migrations using `DATABASE_URL_UNPOOLED`. Run `pnpm db:target` first and check the host.
 - `pnpm db:seed`: seed the database using `DATABASE_URL`

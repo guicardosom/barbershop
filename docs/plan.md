@@ -242,7 +242,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 1. Service list, barber choice, date and time, then name, email and optional phone (F1, F5).
 2. Confirmation screen, and a "slot just taken" path back to the times.
 3. Turnstile, rate limits and error logging. Before a booking is attempted, the server action counts the attempt (5 per 10 minutes per client) and then checks the Turnstile token with Cloudflare, in that order, so a script cannot use up Cloudflare checks. Any answer other than "success" means no booking. Slot lookups are limited to 60 a minute per client. In production the server refuses every booking if the Turnstile secret (or site key) is one of Cloudflare's test keys. See "Security and privacy".
-4. End-to-end test of a booking at phone size.
+4. End-to-end tests with Playwright: a full booking at 360 px, browser Back going one step, the dates and times with the browser in another time zone, every recovery and bot-check screen, and axe checks on the main screens and error states. They run against their own database and stub Cloudflare, so they need no internet (see `docs/testing.md`).
 
 ### Step 5: Emails, cancel and reschedule
 

@@ -6,7 +6,7 @@ There are three kinds of tests:
 | --------------- | ---------------------------------------------------- | --------------------- |
 | `pnpm test`     | Unit tests (`src/**/*.test.ts`)                       | Nothing               |
 | `pnpm test:db`  | Database tests (`src/**/*.db.test.ts`)                | The local test database |
-| `pnpm test:e2e` | Playwright smoke tests                                | Nothing (starts the dev server) |
+| `pnpm test:e2e` | Playwright end-to-end tests (see the last section)    | The local test database, and a build |
 
 CI runs all three only for pushes to `development` and `master`, and for pull requests into them.
 

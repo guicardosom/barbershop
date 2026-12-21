@@ -14,7 +14,7 @@ All three live in one place, `src/lib/shop.ts`.
 
 ## Design
 
-The screens are in `docs/design/`, numbered in flow order. Colours, fonts, radius and component styles are in `src/app/globals.css` (Tailwind `@theme`). Fonts are Fraunces (headings) and Inter (body) through `next/font`.
+The screens are in `docs/design/`, named `NN-<screen>[-<state>][-desktop].png`: a two-digit prefix in flow order, kebab-case, mobile (360 px) unsuffixed, and `-desktop` for the 1280 px version. Errors are `06-error-<case>.png`. Colours, fonts, radius and component styles are in `src/app/globals.css` (Tailwind `@theme`). Fonts are Fraunces (headings) and Inter (body) through `next/font`.
 
 Step 4 choices that later steps must keep:
 
