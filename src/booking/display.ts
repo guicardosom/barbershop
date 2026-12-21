@@ -76,6 +76,11 @@ export function groupSlots(slots: string[], durationMinutes: number): TimeGroup[
   return groups;
 }
 
+/** Today's date in the shop, "2026-12-21", from the given clock (the server's, not the browser's). */
+export function shopToday(now: Date): string {
+  return shop(now).toISODate()!;
+}
+
 /** First and last bookable shop dates: 1 hour from now to 30 days ahead. */
 export function bookableDates(now: Date): { first: string; last: string } {
   const local = shop(now);

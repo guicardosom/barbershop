@@ -5,7 +5,7 @@ import { SHOP } from "@/lib/shop";
 export function SiteHeader() {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto w-full max-w-xl px-4 py-4">
+      <div className="mx-auto w-full max-w-xl px-4 py-4 lg:max-w-5xl lg:px-8">
         <p className="font-display text-[22px] font-semibold leading-7">{SHOP.name}</p>
       </div>
     </header>

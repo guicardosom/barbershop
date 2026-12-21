@@ -89,6 +89,17 @@ export async function listBarbersForService(db: Executor, serviceId: string) {
     .orderBy(asc(barbers.name));
 }
 
+/** Which active barbers offer which active service, for the barber step. By barber name. */
+export async function listServiceBarbers(db: Executor) {
+  return db
+    .select({ serviceId: barberServices.serviceId, barberId: barbers.id, name: barbers.name })
+    .from(barberServices)
+    .innerJoin(barbers, eq(barbers.id, barberServices.barberId))
+    .innerJoin(services, eq(services.id, barberServices.serviceId))
+    .where(and(eq(barbers.active, true), eq(services.active, true)))
+    .orderBy(asc(barbers.name));
+}
+
 export async function barberOffersService(db: Executor, barberId: string, serviceId: string) {
   const rows = await db
     .select({ id: barbers.id })

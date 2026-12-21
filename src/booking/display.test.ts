@@ -8,6 +8,7 @@ import {
   formatWhen,
   groupSlots,
   periodOf,
+  shopToday,
   weekStrip,
 } from "./display";
 
@@ -75,6 +76,14 @@ describe("groupSlots", () => {
 
   it("returns no groups for no slots", () => {
     expect(groupSlots([], 30)).toEqual([]);
+  });
+});
+
+describe("shopToday", () => {
+  it("is the shop's date, not UTC's", () => {
+    // 01:30 UTC on Jan 5 is still 20:30 on Jan 4 in Toronto.
+    expect(shopToday(new Date("2027-01-05T01:30:00Z"))).toBe("2027-01-04");
+    expect(shopToday(new Date("2027-01-05T15:00:00Z"))).toBe("2027-01-05");
   });
 });
 

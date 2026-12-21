@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  adjacentDay,
+  bookableDates,
+  formatDayHeading,
+  groupSlots,
+  shopToday,
+  weekStrip,
+} from "@/booking/display";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { RadioCard } from "@/components/ui/radio-card";
+import { StepFrame, SummaryBar, type FrameProps } from "./frame";
+import type { ServiceOption } from "./types";
+
+type Result =
+  | { key: string; status: "ready"; slots: string[] }
+  | { key: string; status: "error" };
+
+type Props = {
+  frame: Omit<FrameProps, "step" | "heading" | "children" | "asideAction" | "bar" | "onBack"> & {
+    onBack: () => void;
+  };
+  service: ServiceOption;
+  /** A barber's id, or "any". */
+  barberId: string;
+  barberLabel: string;
+  /** The shop-local date being shown, "2027-03-14". */
+  date: string;
+  onDate: (date: string) => void;
+  startsAt: string | null;
+  onStartsAt: (startsAt: string) => void;
+  /** The server's clock. Today and the booking window come from it, never the browser's. */
+  serverNow: string;
+  onServerNow: (now: string) => void;
+  /** Changes to refetch the times, for example after a "slot taken". */
+  refreshKey: number;
+  onContinue: () => void;
+  onChangeBarber: () => void;
+  priceText: string;
+};
+
+export function StepTime(props: Props) {
+  const {
+    frame,
+    service,
+    barberId,
+    barberLabel,
+    date,
+    onDate,
+    startsAt,
+    onStartsAt,
+    serverNow,
+    onServerNow,
+    refreshKey,
+    onContinue,
+    onChangeBarber,
+  } = props;
+
+  const now = new Date(serverNow);
+  const strip = weekStrip(date, now);
+  const bookable = bookableDates(now);
+  const requestKey = `${service.id}|${barberId}|${date}|${refreshKey}`;
+  const [result, setResult] = useState<Result | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  // Times come from the server for the chosen day, never cached.
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ serviceId: service.id, barberId, date });
+    fetch(`/api/slots?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("slots");
+        const body = (await response.json()) as { now: string; slots: string[] };
+        onServerNow(body.now);
+        setResult({ key: requestKey, status: "ready", slots: body.slots });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setResult({ key: requestKey, status: "error" });
+      });
+    return () => controller.abort();
+    // onServerNow only stores the clock; the request depends on the key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestKey, retry]);
+
+  const current = result && result.key === requestKey ? result : null;
+  const slots = current?.status === "ready" ? current.slots : null;
+  const groups = slots ? groupSlots(slots, service.durationMinutes) : [];
+  const chosen = startsAt && slots?.includes(startsAt) ? startsAt : null;
+
+  const previousDay = adjacentDay(date, -1, now);
+  const nextDay = adjacentDay(date, 1, now);
+  const button = (
+    <Button disabled={!chosen} onClick={onContinue}>
+      Continue
+    </Button>
+  );
+
+  return (
+    <StepFrame
+      {...frame}
+      step={3}
+      heading="Pick a day and time"
+      asideAction={button}
+      bar={<SummaryBar lead={service.name} rest={barberLabel} onChange={onChangeBarber} />}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <WeekArrow
+            label="Previous week"
+            disabled={!strip.previousWeek}
+            onClick={() => strip.previousWeek && onDate(strip.previousWeek)}
+          >
+            <ChevronLeftIcon className="size-6" />
+          </WeekArrow>
+          <p className="font-semibold" aria-live="polite">
+            {strip.rangeLabel}
+          </p>
+          <WeekArrow
+            label="Next week"
+            disabled={!strip.nextWeek}
+            onClick={() => strip.nextWeek && onDate(strip.nextWeek)}
+          >
+            <ChevronRightIcon className="size-6" />
+          </WeekArrow>
+        </div>
+
+        <div role="group" aria-label={`Days, ${strip.rangeLabel}`} className="mt-3 grid grid-cols-7 gap-1 lg:gap-2">
+          {strip.days.map((day) => {
+            const selected = day.date === date;
+            return (
+              <button
+                key={day.date}
+                type="button"
+                disabled={day.disabled}
+                aria-pressed={selected}
+                aria-label={formatDayHeading(day.date)}
+                onClick={() => onDate(day.date)}
+                className={`flex min-h-16 flex-col items-center justify-center rounded-control border-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+                  selected
+                    ? "border-pine bg-pine text-white"
+                    : "border-line-strong bg-surface hover:bg-pine-soft"
+                }`}
+              >
+                <span aria-hidden="true" className="text-sm leading-5">
+                  {day.weekday}
+                </span>
+                <span aria-hidden="true" className="text-xl leading-7 font-semibold">
+                  {day.dayOfMonth}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div>
+        <h2 id="day-heading">{formatDayHeading(date)}</h2>
+        <p className="mt-1 text-sm leading-5 text-muted">
+          Times shown in Toronto time. A {service.name.toLowerCase()} takes {service.durationMinutes} min.
+        </p>
+      </div>
+
+      {current === null ? (
+        <div role="status">
+          <p className="font-semibold">Loading times…</p>
+          <div aria-hidden="true" className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} className="h-14 rounded-card border-2 border-line bg-sand motion-safe:animate-pulse" />
+            ))}
+          </div>
+        </div>
+      ) : current.status === "error" ? (
+        <Alert
+          tone="danger"
+          title="Times could not be loaded"
+          role="alert"
+          actions={
+            <Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>
+              Try again
+            </Button>
+          }
+        >
+          Check your connection and try again.
+        </Alert>
+      ) : groups.length === 0 ? (
+        <>
+          <Alert tone="info" title="No times on this day">
+            {date === bookable.last
+              ? "You can book up to 30 days ahead. This is the last day you can pick."
+              : date === bookable.first && date === shopToday(now)
+                ? "The shop has no more times today. Try the next day."
+                : "Every time is taken or the shop is closed. Try another day."}
+          </Alert>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="secondary" disabled={!previousDay} onClick={() => previousDay && onDate(previousDay)}>
+              ← Previous day
+            </Button>
+            <Button variant="secondary" disabled={!nextDay} onClick={() => nextDay && onDate(nextDay)}>
+              Next day →
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {groups.map((group) => (
+            <fieldset key={group.period} className="min-w-0">
+              <legend className="mb-2 font-semibold text-copper">{group.label}</legend>
+              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
+                {group.times.map((time) => (
+                  <RadioCard
+                    key={time.startsAt}
+                    indicator="check"
+                    name="time"
+                    value={time.startsAt}
+                    checked={time.startsAt === chosen}
+                    onChange={() => onStartsAt(time.startsAt)}
+                  >
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="text-lg font-semibold">{time.start}</span>
+                      <span className="text-muted">
+                        <span className="lg:hidden">ends {time.end}</span>
+                        <span className="hidden lg:inline">to {time.end}</span>
+                      </span>
+                    </span>
+                  </RadioCard>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-auto pt-2 lg:hidden">{button}</div>
+    </StepFrame>
+  );
+}
+
+function WeekArrow({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-[52px] place-items-center rounded-control border-2 border-line-strong bg-surface text-ink transition-colors duration-150 hover:bg-pine-soft disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}

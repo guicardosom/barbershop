@@ -23,9 +23,9 @@ describe("placeBooking: bad input", () => {
       ok: false,
       reason: "invalid_input",
       fieldErrors: {
-        name: "Enter your name.",
-        email: "Enter a valid email address, like name@example.com.",
-        phone: "Use digits, spaces and + ( ) - . only.",
+        name: "Enter your name",
+        email: "Enter an email like name@example.com",
+        phone: "Use digits, spaces and + ( ) - . only",
       },
     });
   });
@@ -38,9 +38,9 @@ describe("placeBooking: bad input", () => {
     expect(result).toMatchObject({
       reason: "invalid_input",
       fieldErrors: {
-        name: "Use 100 characters or fewer for your name.",
-        email: "That email address is too long.",
-        phone: "Use 30 characters or fewer for your phone number.",
+        name: "Use 100 characters or fewer for your name",
+        email: "That email address is too long",
+        phone: "Use 30 characters or fewer for your phone number",
       },
     });
   });

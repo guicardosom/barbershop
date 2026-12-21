@@ -106,15 +106,17 @@ describe("placeBooking", () => {
     expect(result).toEqual({ ok: false, reason: "time_not_offered" });
   });
 
-  it("answers unavailable for an unknown service or a barber who does not offer it", async () => {
+  it("answers unavailable, and which part, for an unknown service or a barber who does not offer it", async () => {
     expect(await placeBooking(form({ serviceId: randomUUID() }), deps())).toEqual({
       ok: false,
       reason: "unavailable",
+      what: "service",
     });
     await owner.update(barbers).set({ active: false }).where(eq(barbers.id, danaId));
     expect(await placeBooking(form({ barberId: danaId }), deps())).toEqual({
       ok: false,
       reason: "unavailable",
+      what: "barber",
     });
   });
 });

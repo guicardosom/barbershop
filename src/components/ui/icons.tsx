@@ -60,3 +60,11 @@ export const ErrorIcon = (p: IconProps) => (
     <path d="M12 7.5v5.5M12 16.5h.01" />
   </Svg>
 );
+
+// Spins only when the visitor has not asked for reduced motion.
+export const SpinnerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" opacity="0.3" />
+    <path d="M21 12a9 9 0 0 0-9-9" className="origin-center motion-safe:animate-spin" />
+  </Svg>
+);

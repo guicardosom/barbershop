@@ -13,7 +13,7 @@ import {
   workingHours,
 } from "../db/schema";
 import { createAppLoginDb, createTestDb, resetAndMigrate, truncateAll } from "../db/test-db";
-import { listActiveServices, listBarbersForService } from "./queries";
+import { listActiveServices, listBarbersForService, listServiceBarbers } from "./queries";
 import { listSlots, type SlotsDeps } from "./slots";
 import { eq } from "drizzle-orm";
 
@@ -219,5 +219,14 @@ describe("lists for the booking screens", () => {
 
     expect((await listBarbersForService(app.db, serviceId)).map((b) => b.name)).toEqual(["Ana"]);
     expect((await listBarbersForService(app.db, other.id)).map((b) => b.name)).toEqual(["Cam"]);
+  });
+
+  it("lists which active barbers offer which active services", async () => {
+    await owner.update(barbers).set({ active: false }).where(eq(barbers.id, barberIds.ben));
+    const rows = await listServiceBarbers(app.db);
+    expect(rows.map((r) => r.name)).toEqual(["Ana", "Cam"]);
+    expect(new Set(rows.map((r) => r.serviceId))).toEqual(new Set([serviceId]));
+    await owner.update(services).set({ active: false }).where(eq(services.id, serviceId));
+    expect(await listServiceBarbers(app.db)).toEqual([]);
   });
 });

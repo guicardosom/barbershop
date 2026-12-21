@@ -13,7 +13,7 @@ const tones: Record<Tone, { box: string; icon: ReactNode }> = {
     icon: <WarningIcon className="size-6 text-warn" />,
   },
   info: {
-    box: "border-sand bg-sand",
+    box: "border-pine bg-pine-soft",
     icon: <InfoIcon className="size-6 text-pine" />,
   },
 };
