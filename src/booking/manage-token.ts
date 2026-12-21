@@ -22,6 +22,15 @@ export function manageTokenHash(token: string): string {
 }
 
 /**
+ * SHA-256 hex of the form's submission id, as stored in
+ * appointments.submission_hash. A repeat submit returns the manage token, so
+ * the database keeps only this hash: reading it is not enough to replay one.
+ */
+export function submissionHash(submissionId: string): string {
+  return createHash("sha256").update(submissionId.toLowerCase()).digest("hex");
+}
+
+/**
  * MANAGE_TOKEN_SECRET: at least 32 random bytes, base64url encoded. Create one with
  * node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
  * Errors never include the value.

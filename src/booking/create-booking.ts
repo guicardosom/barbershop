@@ -17,7 +17,7 @@ import { appointments, customers } from "../db/schema";
 import { rankBarbers } from "./assign";
 import { isSlotFree, shopDay } from "./availability";
 import { bookingInput, type BookingInput } from "./input";
-import { manageToken, manageTokenHash } from "./manage-token";
+import { manageToken, manageTokenHash, submissionHash } from "./manage-token";
 import {
   barberDay,
   barberLoads,
@@ -63,7 +63,7 @@ export type BookingDeps = {
   afterLock?: (barberId: string) => Promise<void>;
 };
 
-const SUBMISSION_KEY = "appointments_submission_id_key";
+const SUBMISSION_KEY = "appointments_submission_hash_key";
 
 // Deadlocks should not happen when each transaction locks one barber row
 // first, but Postgres can still report one (for example against a step 7 path
@@ -88,6 +88,26 @@ type Attempt =
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function createBooking(raw: unknown, deps: BookingDeps): Promise<BookingResult> {
+  try {
+    return await book(raw, deps);
+  } catch (error) {
+    throw safeError(error);
+  }
+}
+
+// Drizzle's message lists the query parameters, and Postgres' detail can quote
+// row values: both hold personal data, so any database error leaves
+// createBooking as a plain error with only the Postgres code. Other errors
+// (bugs in our own code) pass through unchanged.
+function safeError(error: unknown): unknown {
+  const { code } = pgErrorInfo(error);
+  if (code || error instanceof DrizzleQueryError) {
+    return new Error(`Booking failed${code ? ` (Postgres ${code})` : ""}`);
+  }
+  return error;
+}
+
+async function book(raw: unknown, deps: BookingDeps): Promise<BookingResult> {
   const parsed = bookingInput.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
   const input = parsed.data;
@@ -174,7 +194,7 @@ async function tryBarber(
           endsAt,
           priceCents: service.priceCents,
           manageTokenHash: manageTokenHash(token),
-          submissionId: input.submissionId,
+          submissionHash: submissionHash(input.submissionId),
         });
         return {
           kind: "booked",
@@ -196,12 +216,7 @@ async function tryBarber(
       }
       if (code === PG.DEADLOCK_DETECTED || code === PG.EXCLUSION_VIOLATION) return { kind: "busy" };
       if (code === PG.UNIQUE_VIOLATION && constraint === SUBMISSION_KEY) return { kind: "repeat" };
-      // Drizzle's message lists the query parameters, and Postgres' detail can
-      // quote row values: both hold personal data, so replace database errors.
-      if (code || error instanceof DrizzleQueryError) {
-        throw new Error(`Booking failed${code ? ` (Postgres ${code})` : ""}`);
-      }
-      throw error;
+      throw error; // made safe by createBooking
     }
   }
 }

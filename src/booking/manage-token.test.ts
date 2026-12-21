@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { getManageTokenSecret, manageToken, manageTokenHash } from "./manage-token";
+import { getManageTokenSecret, manageToken, manageTokenHash, submissionHash } from "./manage-token";
 
 const secret = randomBytes(32);
 const id = "4f1c2b9e-8d7a-4c3b-9a1e-0f2d3c4b5a69";
@@ -26,6 +26,14 @@ describe("manageToken", () => {
 describe("manageTokenHash", () => {
   it("matches the database format (64 lowercase hex)", () => {
     expect(manageTokenHash(manageToken(id, secret))).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("submissionHash", () => {
+  it("is 64 hex, ignores letter case, and differs from the id", () => {
+    expect(submissionHash(id)).toMatch(/^[0-9a-f]{64}$/);
+    expect(submissionHash(id.toUpperCase())).toBe(submissionHash(id));
+    expect(submissionHash(id)).not.toContain(id.replaceAll("-", ""));
   });
 });
 

@@ -13,6 +13,7 @@ import {
 } from "../db/schema";
 import type { BarberLoad } from "./assign";
 import type { Busy, WorkingWindow } from "./availability";
+import { submissionHash } from "./manage-token";
 
 export type Db = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -128,6 +129,6 @@ export async function findBySubmission(db: Executor, submissionId: string) {
       endsAt: appointments.endsAt,
     })
     .from(appointments)
-    .where(eq(appointments.submissionId, submissionId));
+    .where(eq(appointments.submissionHash, submissionHash(submissionId)));
   return row;
 }

@@ -1,5 +1,5 @@
 {
-  "id": "5755cb79-a149-4f5b-8693-2a248756a765",
+  "id": "af9c0549-042a-46f1-b71f-55f9164a609a",
   "prevId": "e332d476-b800-4277-baae-0a8b4f2c5ecf",
   "version": "7",
   "dialect": "postgresql",
@@ -78,9 +78,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "submission_id": {
-          "name": "submission_id",
-          "type": "uuid",
+        "submission_hash": {
+          "name": "submission_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -187,11 +187,11 @@
             "manage_token_hash"
           ]
         },
-        "appointments_submission_id_key": {
-          "name": "appointments_submission_id_key",
+        "appointments_submission_hash_key": {
+          "name": "appointments_submission_hash_key",
           "nullsNotDistinct": false,
           "columns": [
-            "submission_id"
+            "submission_hash"
           ]
         }
       },
@@ -212,6 +212,10 @@
         "appointments_manage_token_hash_format": {
           "name": "appointments_manage_token_hash_format",
           "value": "\"appointments\".\"manage_token_hash\" IS NULL OR \"appointments\".\"manage_token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "appointments_submission_hash_format": {
+          "name": "appointments_submission_hash_format",
+          "value": "\"appointments\".\"submission_hash\" IS NULL OR \"appointments\".\"submission_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false

@@ -6,6 +6,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { and, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import * as schema from "../db/schema";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appointments,
@@ -17,8 +20,9 @@ import {
   workingHours,
 } from "../db/schema";
 import { createAppLoginDb, createTestDb, resetAndMigrate, truncateAll } from "../db/test-db";
+import { assertSafeTestDatabaseUrl } from "../db/test-db-guard";
 import { createBooking, type BookingDeps } from "./create-booking";
-import { manageTokenHash } from "./manage-token";
+import { manageTokenHash, submissionHash } from "./manage-token";
 
 const { pool, db: owner } = createTestDb();
 let app: Awaited<ReturnType<typeof createAppLoginDb>>;
@@ -131,9 +135,15 @@ async function addTimeOff(
 
 describe("createBooking", () => {
   it("books a free slot with the app's limited role", async () => {
-    const result = await createBooking(request({ phone: "416 555 0100" }), deps());
+    const body = request({ phone: "416 555 0100" });
+    const result = await createBooking(body, deps());
     expect(result).toMatchObject({ ok: true, barberId: barberIds.ana, repeated: false });
     if (!result.ok) return;
+
+    // Only hashes of the submission id and the token are stored.
+    const { rows } = await pool.query("SELECT row_to_json(a)::text AS json FROM appointments a");
+    expect(rows[0].json).not.toContain(body.submissionId);
+    expect(rows[0].json).not.toContain(result.manageToken);
 
     const [row] = await owner.select().from(appointments);
     expect(row).toMatchObject({
@@ -144,6 +154,7 @@ describe("createBooking", () => {
       startsAt: new Date(SLOT),
       endsAt: new Date("2027-01-05T15:30:00Z"),
       manageTokenHash: manageTokenHash(result.manageToken),
+      submissionHash: submissionHash(body.submissionId),
     });
     const [customer] = await owner.select().from(customers);
     expect(customer).toMatchObject({ id: row.customerId, name: "Sam Rivera", phone: "416 555 0100" });
@@ -363,6 +374,28 @@ describe("createBooking", () => {
       expect(sleep).toHaveBeenCalledTimes(3);
       expect(await countAppointments()).toBe(0);
     });
+  });
+
+  it("makes database errors safe outside the transaction too", async () => {
+    // A login with no table permissions: the first read fails for real.
+    const login = "barbershop_test_no_grants";
+    const password = randomBytes(24).toString("base64url");
+    await pool.query(`DROP ROLE IF EXISTS ${login}`);
+    await pool.query(`CREATE ROLE ${login} LOGIN PASSWORD '${password}'`);
+    const url = new URL(assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL));
+    url.username = login;
+    url.password = password;
+    const noGrants = new Pool({ connectionString: url.toString() });
+    try {
+      const error = await createBooking(request(), deps({ db: drizzle(noGrants, { schema }) })).catch(
+        (e: unknown) => e,
+      );
+      // 42P01 or 42501, depending on schema access: either way only the code is left.
+      expect(String(error)).toMatch(/^Error: Booking failed \(Postgres 42(P01|501)\)$/);
+    } finally {
+      await noGrants.end();
+      await pool.query(`DROP ROLE IF EXISTS ${login}`);
+    }
   });
 
   it("hides query parameters (personal data) in unexpected database errors", async () => {
