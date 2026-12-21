@@ -18,7 +18,7 @@ import type { ServiceOption } from "./types";
 
 type Result =
   | { key: string; status: "ready"; slots: string[] }
-  | { key: string; status: "error" };
+  | { key: string; status: "error"; tooMany?: boolean };
 
 type Props = {
   frame: Omit<FrameProps, "step" | "heading" | "children" | "asideAction" | "bar" | "onBack"> & {
@@ -74,6 +74,10 @@ export function StepTime(props: Props) {
     const query = new URLSearchParams({ serviceId: service.id, barberId, date });
     fetch(`/api/slots?${query}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
+        if (response.status === 429) {
+          setResult({ key: requestKey, status: "error", tooMany: true });
+          return;
+        }
         if (!response.ok) throw new Error("slots");
         const body = (await response.json()) as { now: string; slots: string[] };
         onServerNow(body.now);
@@ -174,7 +178,7 @@ export function StepTime(props: Props) {
       ) : current.status === "error" ? (
         <Alert
           tone="danger"
-          title="Times could not be loaded"
+          title={current.tooMany ? "Too many requests" : "Times could not be loaded"}
           role="alert"
           actions={
             <Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>
@@ -182,7 +186,9 @@ export function StepTime(props: Props) {
             </Button>
           }
         >
-          Check your connection and try again.
+          {current.tooMany
+            ? "Please wait a minute, then try again."
+            : "Check your connection and try again."}
         </Alert>
       ) : groups.length === 0 ? (
         <>

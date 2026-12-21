@@ -23,9 +23,9 @@ export type SubmitResult =
   | { ok: false; reason: "time_not_offered" }
   /** The service (back to step 1) or only the barber (back to step 2) is gone or no longer offered. */
   | { ok: false; reason: "unavailable"; what: "service" | "barber" }
-  /** Turnstile refused or could not check the token. Added with the server check in build step 4.3. */
+  /** Turnstile refused the token (missing, expired or already used). Set by src/booking/guard.ts. */
   | { ok: false; reason: "bot_check_failed" }
-  /** Too many attempts from one address. Added with the rate limit in build step 4.3. */
+  /** Too many attempts from one client. Set by src/booking/guard.ts. */
   | { ok: false; reason: "rate_limited" }
   /** Anything unexpected. The caller logs it. */
   | { ok: false; reason: "error" };

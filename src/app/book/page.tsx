@@ -32,7 +32,8 @@ async function Book() {
       services={services}
       barbersByService={barbersByService}
       nowIso={new Date().toISOString()}
-      // Read here, at request time, so the key is not baked in at build time.
+      // A NEXT_PUBLIC_ value is baked in when the app is built, so changing it
+      // needs a redeploy (docs/deploy.md).
       siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null}
     />
   );
