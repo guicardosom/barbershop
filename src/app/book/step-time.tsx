@@ -126,7 +126,7 @@ export function StepTime(props: Props) {
           </WeekArrow>
         </div>
 
-        <div role="group" aria-label={`Days, ${strip.rangeLabel}`} className="mt-3 grid grid-cols-7 gap-1 lg:gap-2">
+        <div role="group" aria-label={`Days, ${strip.rangeLabel}`} className="mt-3 grid grid-cols-7 gap-1 md:gap-2">
           {strip.days.map((day) => {
             const selected = day.date === date;
             return (
