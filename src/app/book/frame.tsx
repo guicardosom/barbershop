@@ -44,30 +44,16 @@ export type FrameProps = {
   onBack?: () => void;
   /** An alert shown above the heading. */
   notice?: ReactNode;
-  /** The "chosen so far" line under the progress on small screens. */
+  /** The "chosen so far" line under the progress on steps 2 and 3. */
   bar?: ReactNode;
+  /** The full summary, used on step 4. */
   rows: SummaryRow[];
   onChangeRow: (key: SummaryKey) => void;
-  /** The main button, shown in the summary card from lg. Small screens render it in `children`. */
-  asideAction?: ReactNode;
-  /** Whether the summary card shows beside the step from lg. */
-  aside?: boolean;
   children: ReactNode;
 };
 
-export function StepFrame({
-  step,
-  heading,
-  focusHeading,
-  onBack,
-  notice,
-  bar,
-  rows,
-  onChangeRow,
-  asideAction,
-  aside = true,
-  children,
-}: FrameProps) {
+// From 768 px (md) the same layout sits in a centred white card, 640 px wide.
+export function StepFrame({ step, heading, focusHeading, onBack, notice, bar, children }: FrameProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusHeading) headingRef.current?.focus();
@@ -76,39 +62,23 @@ export function StepFrame({
   }, []);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 lg:max-w-5xl lg:px-8">
+    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 md:my-10 md:max-w-160 md:flex-none md:rounded-3xl md:border md:border-line md:bg-surface md:p-10">
       <Progress step={step} labels={STEP_LABELS} />
-
-      <div className={`mt-4 grid flex-1 gap-6 lg:mt-6 ${aside ? "lg:grid-cols-[minmax(0,1fr)_342px] lg:gap-8" : ""}`}>
-        <div className={`flex min-w-0 flex-col gap-4 ${aside ? "" : "lg:max-w-xl"}`}>
-          {onBack ? (
-            <div>
-              <Button variant="text" onClick={onBack} className="-ml-1">
-                <ChevronLeftIcon className="size-5" />
-                Back
-              </Button>
-            </div>
-          ) : null}
-          {notice}
-          {bar ? <div className="lg:hidden">{bar}</div> : null}
-          <h1 ref={headingRef} tabIndex={-1} className="outline-none">
-            {heading}
-          </h1>
-          {children}
-        </div>
-
-        {aside ? (
-          <aside aria-label="Your booking" className="hidden self-start lg:block">
-            <div className="rounded-card border border-line bg-surface p-6">
-              <h2>Your booking</h2>
-              <div className="mt-3">
-                <SummaryList rows={rows} onChange={onChangeRow} />
-              </div>
-              <p className="mt-3 text-muted">You pay in the shop.</p>
-              {asideAction ? <div className="mt-4">{asideAction}</div> : null}
-            </div>
-          </aside>
+      <div className="mt-4 flex flex-1 flex-col gap-4">
+        {onBack ? (
+          <div>
+            <Button variant="text" onClick={onBack} className="-ml-1">
+              <ChevronLeftIcon className="size-5" />
+              Back
+            </Button>
+          </div>
         ) : null}
+        {notice}
+        {bar}
+        <h1 ref={headingRef} tabIndex={-1} className="outline-none">
+          {heading}
+        </h1>
+        {children}
       </div>
     </div>
   );
@@ -118,11 +88,14 @@ export function StepFrame({
 export function SummaryBar({
   lead,
   rest,
+  price,
   onChange,
 }: {
   /** In bold, for example the service name. */
   lead: string;
   rest?: string;
+  /** Shown from md up only, like the design. */
+  price?: string;
   onChange?: () => void;
 }) {
   return (
@@ -130,6 +103,7 @@ export function SummaryBar({
       <p className="min-w-0">
         <span className="font-semibold">{lead}</span>
         {rest ? ` · ${rest}` : null}
+        {price ? <span className="hidden md:inline"> · {price}</span> : null}
       </p>
       {onChange ? (
         <Button variant="text" className="shrink-0" onClick={onChange}>

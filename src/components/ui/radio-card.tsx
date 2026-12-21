@@ -23,7 +23,7 @@ export function RadioCard({ children, indicator = "dot", className, ...input }: 
           <span className="size-3 rounded-full bg-pine opacity-0 group-has-checked:opacity-100" />
         </span>
       ) : (
-        <CheckIcon className="size-6 shrink-0 text-pine opacity-0 group-has-checked:opacity-100" />
+        <CheckIcon className="size-6 shrink-0 text-pine opacity-0 group-has-checked:opacity-100 md:hidden" />
       )}
       <span className="min-w-0 flex-1">{children}</span>
     </label>

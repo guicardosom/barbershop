@@ -11,7 +11,7 @@ import {
 } from "@/booking/display";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { RadioCard } from "@/components/ui/radio-card";
 import { StepFrame, SummaryBar, type FrameProps } from "./frame";
 import type { ServiceOption } from "./types";
@@ -58,6 +58,7 @@ export function StepTime(props: Props) {
     refreshKey,
     onContinue,
     onChangeBarber,
+    priceText,
   } = props;
 
   const now = new Date(serverNow);
@@ -94,19 +95,15 @@ export function StepTime(props: Props) {
 
   const previousDay = adjacentDay(date, -1, now);
   const nextDay = adjacentDay(date, 1, now);
-  const button = (
-    <Button disabled={!chosen} onClick={onContinue}>
-      Continue
-    </Button>
-  );
 
   return (
     <StepFrame
       {...frame}
       step={3}
       heading="Pick a day and time"
-      asideAction={button}
-      bar={<SummaryBar lead={service.name} rest={barberLabel} onChange={onChangeBarber} />}
+      bar={
+        <SummaryBar lead={service.name} rest={barberLabel} price={priceText} onChange={onChangeBarber} />
+      }
     >
       <div>
         <div className="flex items-center justify-between gap-3">
@@ -168,7 +165,7 @@ export function StepTime(props: Props) {
       {current === null ? (
         <div role="status">
           <p className="font-semibold">Loading times…</p>
-          <div aria-hidden="true" className="mt-3 flex flex-col gap-3 lg:grid lg:grid-cols-2">
+          <div aria-hidden="true" className="mt-3 flex flex-col gap-3 md:grid md:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
               <span key={i} className="h-14 rounded-card border-2 border-line bg-sand motion-safe:animate-pulse" />
             ))}
@@ -210,7 +207,7 @@ export function StepTime(props: Props) {
           {groups.map((group) => (
             <fieldset key={group.period} className="min-w-0">
               <legend className="mb-2 font-semibold text-copper">{group.label}</legend>
-              <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2">
+              <div className="flex flex-col gap-3 md:grid md:grid-cols-3">
                 {group.times.map((time) => (
                   <RadioCard
                     key={time.startsAt}
@@ -220,12 +217,12 @@ export function StepTime(props: Props) {
                     checked={time.startsAt === chosen}
                     onChange={() => onStartsAt(time.startsAt)}
                   >
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="text-lg font-semibold">{time.start}</span>
-                      <span className="text-muted">
-                        <span className="lg:hidden">ends {time.end}</span>
-                        <span className="hidden lg:inline">to {time.end}</span>
+                    <span className="flex items-center justify-between gap-3 md:flex-col md:justify-center md:gap-0 md:text-center">
+                      <span className="flex items-center gap-2 text-lg font-semibold">
+                        <CheckIcon className="hidden size-5 text-pine md:group-has-checked:block" />
+                        {time.start}
                       </span>
+                      <span className="text-muted">ends {time.end}</span>
                     </span>
                   </RadioCard>
                 ))}
@@ -235,7 +232,11 @@ export function StepTime(props: Props) {
         </div>
       )}
 
-      <div className="mt-auto pt-2 lg:hidden">{button}</div>
+      <div className="mt-auto pt-2">
+        <Button disabled={!chosen} onClick={onContinue}>
+          Continue
+        </Button>
+      </div>
     </StepFrame>
   );
 }

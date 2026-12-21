@@ -44,15 +44,15 @@ async function Confirmation({
   const pickedForYou = (await searchParams).barber === "any";
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6">
-      <div>
-        <span className="grid size-[60px] place-items-center rounded-full border-2 border-pine bg-pine-soft">
+    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-6 md:my-10 md:max-w-160 md:flex-none md:rounded-3xl md:border md:border-line md:bg-surface md:p-10">
+      <div className="md:flex md:items-center md:gap-5">
+        <span className="grid size-[60px] shrink-0 place-items-center rounded-full border-2 border-pine bg-pine-soft">
           <CheckIcon className="size-9 text-pine" />
         </span>
-        <h1 className="mt-4">You&apos;re booked</h1>
+        <h1 className="mt-4 md:mt-0">You&apos;re booked</h1>
       </div>
 
-      <dl className="rounded-card border border-line bg-surface px-4">
+      <dl className="rounded-card border border-line bg-surface px-4 md:bg-cream">
         <Row label="Service" value={`${booking.serviceName} · ${booking.durationMinutes} min`} />
         <Row
           label="Barber"

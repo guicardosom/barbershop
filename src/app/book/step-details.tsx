@@ -85,7 +85,7 @@ export function StepDetails({
 
   return (
     <StepFrame {...frame} step={4} heading="Your details" notice={notice} onBack={frame.onBack}>
-      <div className="rounded-card border border-line bg-surface px-4 lg:hidden">
+      <div className="rounded-card border border-line bg-surface px-4 md:bg-cream">
         <SummaryList rows={frame.rows} onChange={frame.onChangeRow} />
       </div>
 

@@ -15,14 +15,8 @@ type Props = {
 };
 
 export function StepService({ frame, services, serviceId, onSelect, onContinue }: Props) {
-  const button = (
-    <Button disabled={!serviceId} onClick={onContinue}>
-      Continue
-    </Button>
-  );
-
   return (
-    <StepFrame {...frame} step={1} heading="Choose a service" asideAction={button} aside={false}>
+    <StepFrame {...frame} step={1} heading="Choose a service">
       <p className="-mt-2 text-muted">You pay in the shop.</p>
       <fieldset className="flex flex-col gap-3">
         <legend className="sr-only">Service</legend>
@@ -44,7 +38,11 @@ export function StepService({ frame, services, serviceId, onSelect, onContinue }
           </RadioCard>
         ))}
       </fieldset>
-      <div className="mt-auto pt-2">{button}</div>
+      <div className="mt-auto pt-2">
+        <Button disabled={!serviceId} onClick={onContinue}>
+          Continue
+        </Button>
+      </div>
     </StepFrame>
   );
 }

@@ -31,14 +31,11 @@ export function StepBarber({
   onChangeService,
   priceText,
 }: Props) {
-  const button = <Button onClick={onContinue}>Continue</Button>;
-
   return (
     <StepFrame
       {...frame}
       step={2}
       heading="Choose a barber"
-      asideAction={button}
       bar={
         <SummaryBar
           lead={service.name}
@@ -79,7 +76,9 @@ export function StepBarber({
           </RadioCard>
         ))}
       </fieldset>
-      <div className="mt-auto pt-2 lg:hidden">{button}</div>
+      <div className="mt-auto pt-2">
+        <Button onClick={onContinue}>Continue</Button>
+      </div>
     </StepFrame>
   );
 }
