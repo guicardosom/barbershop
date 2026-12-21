@@ -197,6 +197,12 @@ If you add or change an environment variable after the first deploy, redeploy fo
 - **Production branch:** Project **Settings**, **Git**. It should be `master`.
 - **Deployment protection:** on the free plan, Vercel may protect preview URLs behind a login. That is expected. The production URL is public.
 
+## 6. Logs and private links
+
+The confirmation page lives at `/book/confirmed/<token>`, and the token is the customer's private key to their booking. **Vercel's request logs record URL paths**, so the token is in those logs for as long as Vercel keeps them, and anyone who can read the project's logs can open those bookings. Treat log access like database access: give it only to people who need it, and do not paste log lines into issues or chats.
+
+The app itself never logs a token, and `src/lib/log-error.ts` logs only an error's type and Postgres code. The confirmation page also sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, and loads no third-party scripts. Step 5 adds the same private link to emails and the cancel and reschedule page, which has the same exposure.
+
 ## Troubleshooting
 
 - **`/api/health` returns 503:** the app cannot reach the database. Check that `DATABASE_URL` is set for the environment you are visiting, that it is the pooled string, and that it has no extra quotes or spaces. Then redeploy.

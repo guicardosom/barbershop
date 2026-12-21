@@ -26,9 +26,19 @@ export function formatDayHeading(date: string): string {
   return shopDate(date).toFormat("cccc, LLLL d");
 }
 
+/** "Monday, December 21", for the instant's shop day. */
+export function formatDayHeadingAt(instant: Date): string {
+  return shop(instant).toFormat("cccc, LLLL d");
+}
+
+/** "10:15 a.m. – 10:45 a.m." */
+export function formatTimeRange(startsAt: Date, endsAt: Date): string {
+  return `${formatTime(startsAt)} – ${formatTime(endsAt)}`;
+}
+
 /** "Mon, Dec 21 · 10:15 a.m. – 10:45 a.m." */
 export function formatWhen(startsAt: Date, endsAt: Date): string {
-  return `${shop(startsAt).toFormat("ccc, LLL d")} · ${formatTime(startsAt)} – ${formatTime(endsAt)}`;
+  return `${shop(startsAt).toFormat("ccc, LLL d")} · ${formatTimeRange(startsAt, endsAt)}`;
 }
 
 export type Period = "morning" | "afternoon" | "evening";
