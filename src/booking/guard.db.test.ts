@@ -41,7 +41,7 @@ describe("guardBooking", () => {
 
   it("refuses the 6th attempt from one address and still lets another address in", async () => {
     for (let i = 0; i < 5; i++) await guard("203.0.113.9", "t");
-    expect(await guard("203.0.113.9", "t")).toEqual({ ok: false, reason: "rate_limited" });
+    expect(await guard("203.0.113.9", "t")).toEqual({ ok: false, reason: "rate_limited", retryAfterSeconds: expect.any(Number) });
     expect(await guard("203.0.113.10", "t")).toEqual({ ok: true });
   });
 

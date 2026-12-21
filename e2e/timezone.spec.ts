@@ -7,19 +7,25 @@ test("dates and times are in shop time (Toronto), not the browser's zone", async
   const browserZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   expect(browserZone).toBe("Pacific/Auckland");
 
+  // The first day shown is the first bookable day in Toronto: the day one hour
+  // from now. That is today, except after 11 p.m. there, when it is tomorrow.
+  // Take the day before and after the page loads, so a test that crosses the
+  // boundary by a second still passes.
+  const firstBookableDay = () =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Toronto",
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+    }).format(new Date(Date.now() + 60 * 60_000));
+  const before = firstBookableDay();
   await stubTurnstile(page, "pass");
   await chooseService(page);
   await chooseBarber(page);
-
-  const torontoToday = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Toronto",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
-  // The first day shown is today in Toronto.
-  await expect(page.getByRole("heading", { level: 2, name: torontoToday })).toBeVisible();
-  await expect(page.getByRole("button", { name: torontoToday })).toHaveAttribute("aria-pressed", "true");
+  const after = firstBookableDay();
+  const either = new RegExp(`^(${before}|${after})$`);
+  await expect(page.getByRole("heading", { level: 2, name: either })).toBeVisible();
+  await expect(page.getByRole("button", { name: either })).toHaveAttribute("aria-pressed", "true");
 
   await findDayWithTimes(page);
   await expect(page.getByText("Times shown in Toronto time.")).toBeVisible();

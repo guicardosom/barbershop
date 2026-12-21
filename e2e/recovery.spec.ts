@@ -13,8 +13,10 @@ import {
   bookButton,
   fillDetails,
   heading,
+  pickTime,
   setTurnstileMode,
   stubTurnstile,
+  tokensIssued,
   toDetails,
 } from "./support/flow";
 import { expect, test } from "./support/test";
@@ -97,8 +99,7 @@ test("too many attempts: the customer is told to wait, and nothing is booked", a
 
   await bookButton(page).click();
 
-  await expect(alertWithText(page, "Too many attempts")).toBeVisible();
-  await expect(alertWithText(page, "Please wait a minute")).toBeVisible();
+  await expect(alertWithText(page, "Too many attempts")).toContainText(/Please wait about (a minute|\d+ minutes)/);
   expect(await countAppointments()).toBe(0);
 });
 
@@ -171,4 +172,89 @@ test("bot check: pressing Book before the token arrives books as soon as it does
   await fillDetails(page);
   await bookButton(page).click();
   await expect(page).toHaveURL(/\/book\/confirmed\//);
+});
+
+test("bot check: leaving the details step drops a pending booking", async ({ page }) => {
+  await stubTurnstile(page, "silent");
+  await toDetails(page);
+  await fillDetails(page);
+  await bookButton(page).click(); // waits for a token that never comes
+  await expect(page.getByRole("button", { name: "Booking…" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(heading(page)).toHaveText("Pick a day and time");
+  await pickTime(page, 3); // a different time
+  await setTurnstileMode(page, "pass");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(heading(page)).toHaveText("Your details");
+
+  // The new widget hands over its token. The old wait must not use it.
+  await expect.poll(() => tokensIssued(page)).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Book appointment" })).toBeEnabled();
+  expect(await countAppointments()).toBe(0);
+  await expect(page.getByLabel("Full name")).toHaveValue("Alex Rivera");
+
+  await bookButton(page).click(); // only now
+  await expect(page).toHaveURL(/\/book\/confirmed\//);
+  expect(await countAppointments()).toBe(1);
+});
+
+// The booking is made but the answer never reaches the browser.
+async function loseTheNextAnswer(page: import("@playwright/test").Page) {
+  let lost = false;
+  await page.route("**/book**", async (route) => {
+    const request = route.request();
+    if (lost || request.method() !== "POST" || !request.headers()["next-action"]) return route.continue();
+    lost = true;
+    await route.fetch(); // the server books
+    await route.abort("connectionreset"); // the browser never hears
+  });
+}
+
+test("a lost answer, then the same choices: the retry opens the booking that was made", async ({ page }) => {
+  await stubTurnstile(page, "pass");
+  await toDetails(page);
+  await fillDetails(page);
+  await loseTheNextAnswer(page);
+  await bookButton(page).click();
+  await expect(alertWithText(page, "Something went wrong on our side")).toBeVisible();
+  expect(await countAppointments()).toBe(1);
+
+  await expect.poll(() => tokensIssued(page)).toBeGreaterThan(1); // a fresh bot check
+  await bookButton(page).click();
+  await expect(page).toHaveURL(/\/book\/confirmed\//);
+  expect(await countAppointments()).toBe(1); // not booked twice
+});
+
+test("a lost answer, then other choices: the customer is told, and decides", async ({ page }) => {
+  await stubTurnstile(page, "pass");
+  await toDetails(page);
+  await fillDetails(page);
+  await loseTheNextAnswer(page);
+  await bookButton(page).click();
+  await expect(alertWithText(page, "Something went wrong on our side")).toBeVisible();
+  expect(await countAppointments()).toBe(1);
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await pickTime(page, 4);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(heading(page)).toHaveText("Your details");
+  await expect.poll(() => tokensIssued(page)).toBeGreaterThan(1);
+  await bookButton(page).click();
+
+  const alert = alertWithText(page, "An earlier try of this booking went through");
+  await expect(alert).toBeVisible();
+  await expect(page).toHaveURL(/step=4/); // not sent to the old booking
+  await expect(alert.getByRole("link", { name: "Open that booking" })).toHaveAttribute(
+    "href",
+    /^\/book\/confirmed\//,
+  );
+  expect(await countAppointments()).toBe(1);
+
+  await alert.getByRole("button", { name: "Book the new time as well" }).click();
+  await expect(alert).toBeHidden();
+  await expect.poll(() => tokensIssued(page)).toBeGreaterThan(2);
+  await bookButton(page).click();
+  await expect(page).toHaveURL(/\/book\/confirmed\//);
+  expect(await countAppointments()).toBe(2);
 });

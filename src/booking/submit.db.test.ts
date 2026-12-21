@@ -87,7 +87,24 @@ describe("placeBooking", () => {
     const raw = form();
     const first = await placeBooking(raw, deps());
     const again = await placeBooking(raw, deps());
-    expect(again).toEqual(first);
+    expect(first).toMatchObject({ ok: true });
+    expect("repeat" in first).toBe(false); // a first booking is not a repeat
+    expect(again).toMatchObject({ ok: true, path: first.ok ? first.path : "" });
+  });
+
+  it("says what the first booking was when the same submission comes back with other choices", async () => {
+    const raw = form({ barberId: danaId });
+    const first = await placeBooking(raw, deps());
+    // The answer was lost; the customer picked another time and pressed Book.
+    const again = await placeBooking({ ...raw, startsAt: "2027-01-05T16:00:00Z" }, deps());
+    if (!first.ok || !again.ok) throw new Error("expected both to book");
+    expect(again.path).toBe(first.path);
+    expect(again.repeat).toEqual({
+      startsAt: new Date(SLOT).toISOString(),
+      endsAt: new Date(new Date(SLOT).getTime() + 30 * 60_000).toISOString(),
+      barberId: danaId,
+    });
+    expect(await owner.select().from(appointments)).toHaveLength(1);
   });
 
   it("answers slot_taken when the barber is busy", async () => {

@@ -51,9 +51,12 @@ describe("getRateLimitSecret", () => {
     expect(() => getRateLimitSecret({})).toThrow("RATE_LIMIT_SECRET is not set.");
     expect(() => getRateLimitSecret({ RATE_LIMIT_SECRET: "not base64url!!" })).toThrow(/base64url/);
     const short = Buffer.alloc(8, 1).toString("base64url");
+    // It must throw (the assertion counts), and the message must not repeat the value.
+    expect.assertions(4);
     try {
       getRateLimitSecret({ RATE_LIMIT_SECRET: short });
     } catch (error) {
+      expect(String(error)).toContain("at least 32 bytes");
       expect(String(error)).not.toContain(short);
     }
   });

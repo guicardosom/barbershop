@@ -39,7 +39,10 @@ export async function stubTurnstile(page: Page, mode: TurnstileMode = "pass") {
               var mode = window.__tsMode || "pass";
               var id = "stub" + ++n;
               setTimeout(function () {
-                if (mode === "pass") o.callback(${JSON.stringify(TURNSTILE_DUMMY_TOKEN)});
+                if (mode === "pass") {
+                  window.__tsTokens = (window.__tsTokens || 0) + 1; // tests wait for this
+                  o.callback(${JSON.stringify(TURNSTILE_DUMMY_TOKEN)});
+                }
                 else if (mode === "fail") o["error-callback"]();
                 else if (mode === "expired") {
                   o.callback(${JSON.stringify(TURNSTILE_DUMMY_TOKEN)});
@@ -62,6 +65,10 @@ export async function setTurnstileMode(page: Page, mode: Exclude<TurnstileMode, 
     (window as unknown as { __tsMode: string }).__tsMode = m;
   }, mode);
 }
+
+/** How many tokens the stub has handed out so far (in "pass" mode). */
+export const tokensIssued = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __tsTokens?: number }).__tsTokens ?? 0);
 
 export async function noHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(
@@ -87,12 +94,18 @@ export async function chooseBarber(page: Page, name = "Any barber") {
   await expect(heading(page)).toHaveText("Pick a day and time");
 }
 
-/** Moves to the next day that has times, picking the day dynamically. */
-export async function findDayWithTimes(page: Page) {
+/**
+ * Moves to the first day with at least `minTimes` free times, so the choice of
+ * day does not depend on the hour the suite runs. Late in the afternoon today
+ * may have one time left, and a booking elsewhere can take up to three times
+ * from a list (the 15-minute starts that overlap it). Six leaves some on every
+ * ordinary day, so the tests can pick one, book it elsewhere and pick another.
+ */
+export async function findDayWithTimes(page: Page, minTimes = 6) {
   const times = page.locator("input[name=time]");
   for (let i = 0; i < 14; i++) {
     await expect(page.getByText("Loading times…")).toBeHidden();
-    if ((await times.count()) > 0) return;
+    if ((await times.count()) >= minTimes) return;
     await page.getByRole("button", { name: /Next day/ }).click();
   }
   throw new Error("No day with times in the next 14 days");
