@@ -112,8 +112,12 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
   const step = Math.min(Math.max(requested, 1), maxStep);
 
   useEffect(() => {
-    // A link to a step that cannot be reached yet shows the nearest one.
-    if (requested !== step) window.history.replaceState(null, "", `?step=${step}`);
+    // A link to a step that cannot be reached yet shows the nearest one. Only
+    // correct a URL that still says what this render saw: when a handler has
+    // just pushed another step, the search params lag one render behind.
+    if (requested === step) return;
+    const live = Number(new URLSearchParams(window.location.search).get("step")) || 1;
+    if (live === requested) window.history.replaceState(null, "", `?step=${step}`);
   }, [requested, step]);
 
   useEffect(() => {
@@ -243,7 +247,10 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
     }
 
     if (result.ok) {
-      router.replace(result.path); // stays "Booking…" until the page changes
+      // A full page load, not a client navigation: Cloudflare's script stays in
+      // memory across a client navigation, and the private confirmation page
+      // must load no third-party scripts. Stays "Booking…" until the page changes.
+      window.location.replace(result.path);
       return;
     }
 

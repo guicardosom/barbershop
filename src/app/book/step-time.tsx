@@ -139,7 +139,6 @@ export function StepTime(props: Props) {
                 type="button"
                 disabled={day.disabled}
                 aria-pressed={selected}
-                aria-label={formatDayHeading(day.date)}
                 onClick={() => onDate(day.date)}
                 className={`flex min-h-16 flex-col items-center justify-center rounded-control border-2 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
                   selected
@@ -147,6 +146,8 @@ export function StepTime(props: Props) {
                     : "border-line-strong bg-surface hover:bg-pine-soft"
                 }`}
               >
+                {/* The full date for screen readers; the short one is what the eye sees. */}
+                <span className="sr-only">{formatDayHeading(day.date)}</span>
                 <span aria-hidden="true" className="text-sm leading-5">
                   {day.weekday}
                 </span>

@@ -15,12 +15,12 @@ export function SummaryList({
   onChange: (key: SummaryKey) => void;
 }) {
   return (
-    <dl>
+    <ul>
       {rows.map((row) => (
-        <div key={row.key} className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-b-0">
+        <li key={row.key} className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-b-0">
           <div className="min-w-0">
-            <dt className="text-sm leading-5 text-muted">{row.label}</dt>
-            <dd className="font-semibold">{row.value}</dd>
+            <p className="text-sm leading-5 text-muted">{row.label}</p>
+            <p className="font-semibold">{row.value}</p>
           </div>
           <Button
             variant="text"
@@ -30,9 +30,9 @@ export function SummaryList({
           >
             Change
           </Button>
-        </div>
+        </li>
       ))}
-    </dl>
+    </ul>
   );
 }
 
