@@ -16,5 +16,6 @@
   - [ ] `0004_services_sort_order` (adds `services.sort_order`; the screens order services by it)
   - [ ] `0005_rate_limits` (adds the `rate_limits` table and its grant; every booking attempt and slot lookup writes to it)
 - [ ] Production has `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (both real, not Cloudflare test keys) and `RATE_LIMIT_SECRET`, and the app was redeployed after they were set
+- [ ] Production has its own `MANAGE_TOKEN_SECRET` (Sensitive, ticked for Production only, a different value from Preview and `.env.local`). Without it every booking fails
 - [ ] "Automatically expose System Environment Variables" is on for the Vercel project
 - [ ] Not merged by Claude: merging is the owner's action
