@@ -459,7 +459,7 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
         title="An earlier try of this booking went through"
         actions={
           <div className="flex flex-col gap-3">
-            <a href={earlier.path} className={buttonClass("secondary")}>
+            <a href={earlier.path} className={buttonClass("primary")}>
               Open that booking
             </a>
             <Button
@@ -476,9 +476,8 @@ export function BookingFlow({ services, barbersByService, nowIso, siteKey }: Pro
           </div>
         }
       >
-        Your connection dropped before we could tell you. You are booked{" "}
-        {earlier.barberName ? `with ${earlier.barberName} ` : ""}at {earlier.time} on {earlier.day}. If you
-        want the time you just picked instead, open that booking first. Booking the new time keeps both.
+        You are booked {earlier.barberName ? `with ${earlier.barberName} ` : ""}at {earlier.time} on{" "}
+        {earlier.day}. Your connection dropped before we could tell you.
       </Alert>
     );
   } else if (formAlert === "rate_limited") {
