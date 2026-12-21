@@ -167,7 +167,7 @@ All version 1 decisions are made. The build order below applies them.
 
 - **Time.** Instants (appointments, time off) are stored as `timestamptz` in UTC. Working hours are shop-local wall-clock times (`time`, meaning America/Toronto), so "9 am" stays 9 am across daylight saving. Step 3 converts them to UTC for each date.
 - **Weekdays** use Luxon's convention: 1 to 7, Monday = 1. Never 0 to 6.
-- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table.
+- **Breaks** are gaps between working hours. A barber can have several working-hours rows on the same weekday (for example 09:00–12:00 and 13:00–18:00). No separate breaks table. Rows that touch or overlap (09:00–10:00 and 10:00–11:00) count as one period, so a service can run across them.
 - **Appointment status:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
 - **Overlap rule:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00–10:30 and 10:30–11:00) are allowed.
 - **Walk-ins** are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
@@ -182,9 +182,9 @@ All version 1 decisions are made. The build order below applies them.
 
 - **Slot spacing:** slots start every 15 minutes, on the quarter hour.
 - **Booking window:** customers book at least 1 hour and at most 30 days ahead. Walk-ins are not limited by this.
-- **Any barber:** among the barbers who offer the service and are free, pick the one with the fewest appointments that day (cancelled ones not counted). Ties go by barber name.
+- **Any barber:** among the barbers who offer the service and are free, pick the one with the fewest appointments that day (cancelled ones not counted). Ties go by barber name. The barbers are tried one at a time in that order, each under its own row lock; if one turns out to be busy once locked (a booking or time off just landed), the next is tried. "Slot just taken" comes only when none is left.
 - **Reschedule:** updates the same appointment, so the private link stays the same. The new time follows the booking window. The price is kept unless the service changes.
-- **Repeat submits:** the booking form sends a one-time submission ID, stored unique on the appointment. A double tap or a retried request returns the first booking instead of a "slot taken" message or, with "any barber", a second booking.
+- **Repeat submits:** the booking form sends a one-time submission ID, stored on the appointment as a unique SHA-256 hash. A repeat gets the first booking's manage link back, so only the hash is kept: reading the database is not enough to replay a submission. A double tap or a retried request returns the first booking instead of a "slot taken" message or, with "any barber", a second booking.
 
 ### Security and privacy
 
@@ -218,20 +218,22 @@ Build one working slice at a time, in this order. Each step is its own branch an
 2. Seed the made-up shop.
 3. Test the constraint against a real PostgreSQL.
 
-### Before step 3: limited database role
+### Before step 3: limited database role (done)
 
 1. Add a migration that creates a role with read and write access only, granted table by table, and a script that creates the app's login.
 2. Test that this role cannot change the schema.
 3. Update `docs/deploy.md`.
 4. On `development`, then `production`: run the migration and script, point `DATABASE_URL` at the new login, redeploy and check, then reset the owner password and update `DATABASE_URL_UNPOOLED`.
 
-### Step 3: Availability and booking logic (no screens)
+### Step 3: Availability and booking logic (no screens) (done)
 
 1. Calculate free slots from working hours, service length, time off and bookings, following the slot spacing and booking window (F2).
 2. Assign a barber for "any barber" (F3).
 3. Create a booking in one transaction: lock the barber's row, check time off, save the customer and appointment, and set the manage token hash. Add the submission ID by migration.
-4. On `40P01` (deadlock), retry a few times with a short delay. If it then gets `23P01` (overlap) or still deadlocks, or on a first `23P01`, answer "slot just taken" (F4).
+4. On `40P01` (deadlock), retry a few times with a short delay. If it then gets `23P01` (overlap) or still deadlocks, or on a first `23P01`, answer "slot just taken" (F4). A deadlock rolls everything back, so nothing is lost, and the customer's next move is the same as for a taken slot: pick another time.
 5. Test simultaneous requests, repeat submits, time off and daylight saving changes.
+
+A time that was never a slot (outside working hours, off the quarter hour, or outside the booking window) gets "time not offered" instead of "slot just taken". Step 4's time list shows only real slots, so customers see it only when the page went stale. The code is in `src/booking/`. The database tests run it as the app's limited role.
 
 ### Step 4: Customer booking screens (first demo)
 

@@ -167,6 +167,12 @@ export const appointments = pgTable(
     manageTokenHash: text("manage_token_hash").unique(
       "appointments_manage_token_hash_key",
     ),
+    // SHA-256 hex of the one-time submission id sent by the booking form. A
+    // double tap or a retried request finds the first booking instead of
+    // making a second (docs/plan.md, "Repeat submits"), and gets its manage
+    // token back. Only the hash is stored, so someone who read the database
+    // cannot replay a submission id to get that token. Walk-ins have none.
+    submissionHash: text("submission_hash").unique("appointments_submission_hash_key"),
     ...timestamps(),
   },
   (t) => [
@@ -179,6 +185,10 @@ export const appointments = pgTable(
     check(
       "appointments_manage_token_hash_format",
       sql`${t.manageTokenHash} IS NULL OR ${t.manageTokenHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "appointments_submission_hash_format",
+      sql`${t.submissionHash} IS NULL OR ${t.submissionHash} ~ '^[0-9a-f]{64}$'`,
     ),
     index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
     index("appointments_customer_idx").on(t.customerId),
