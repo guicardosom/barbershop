@@ -35,10 +35,10 @@ const BARBERS = {
 };
 
 const serviceRows = [
-  { id: SERVICES.haircut, name: "Haircut", durationMinutes: 30, priceCents: 3500 },
-  { id: SERVICES.beardTrim, name: "Beard trim", durationMinutes: 20, priceCents: 2000 },
-  { id: SERVICES.combo, name: "Haircut and beard trim", durationMinutes: 50, priceCents: 5000 },
-  { id: SERVICES.kidsCut, name: "Kids cut (under 12)", durationMinutes: 25, priceCents: 2500 },
+  { id: SERVICES.haircut, name: "Haircut", durationMinutes: 30, priceCents: 3500, sortOrder: 1 },
+  { id: SERVICES.beardTrim, name: "Beard trim", durationMinutes: 20, priceCents: 2000, sortOrder: 2 },
+  { id: SERVICES.combo, name: "Haircut and beard trim", durationMinutes: 50, priceCents: 5000, sortOrder: 3 },
+  { id: SERVICES.kidsCut, name: "Kids cut (under 12)", durationMinutes: 25, priceCents: 2500, sortOrder: 4 },
 ];
 
 const barberRows = [
@@ -97,6 +97,7 @@ async function main() {
             name: sql`excluded.name`,
             durationMinutes: sql`excluded.duration_minutes`,
             priceCents: sql`excluded.price_cents`,
+            sortOrder: sql`excluded.sort_order`,
             updatedAt: sql`now()`,
           },
         });

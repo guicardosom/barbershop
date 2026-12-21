@@ -34,8 +34,8 @@ export async function getActiveService(db: Executor, serviceId: string) {
 }
 
 /**
- * Active services for the booking screen (F1). There is no sort column yet:
- * oldest first, then by name, so the order is stable.
+ * Active services for the booking screen (F1), in the owner's order
+ * (sort_order, lowest first), then by name so the order is always stable.
  */
 export async function listActiveServices(db: Executor) {
   return db
@@ -47,7 +47,7 @@ export async function listActiveServices(db: Executor) {
     })
     .from(services)
     .where(eq(services.active, true))
-    .orderBy(asc(services.createdAt), asc(services.name));
+    .orderBy(asc(services.sortOrder), asc(services.name));
 }
 
 const offersService = (serviceId: string) => sql`EXISTS (

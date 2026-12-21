@@ -196,6 +196,18 @@ describe("lists for the booking screens", () => {
     expect(list.map((s) => s.name)).toEqual(["Haircut"]);
   });
 
+  it("orders services by sort_order, then by name", async () => {
+    await owner.update(services).set({ sortOrder: 2 }).where(eq(services.id, serviceId)); // Haircut
+    await owner.insert(services).values([
+      { name: "Kids cut", durationMinutes: 25, priceCents: 2500, sortOrder: 4 },
+      { name: "Beard trim", durationMinutes: 20, priceCents: 2000, sortOrder: 1 },
+      { name: "Combo", durationMinutes: 50, priceCents: 5000, sortOrder: 2 },
+    ]);
+    const list = await listActiveServices(app.db);
+    // Same sort_order (2): "Combo" before "Haircut" by name.
+    expect(list.map((s) => s.name)).toEqual(["Beard trim", "Combo", "Haircut", "Kids cut"]);
+  });
+
   it("lists active barbers who offer the service, by name", async () => {
     await owner.update(barbers).set({ active: false }).where(eq(barbers.id, barberIds.ben));
     const [other] = await owner

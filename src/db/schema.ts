@@ -50,6 +50,8 @@ export const services = pgTable(
     name: text("name").notNull(),
     durationMinutes: integer("duration_minutes").notNull(),
     priceCents: integer("price_cents").notNull(),
+    // Order on the booking screen: lowest first, then by name.
+    sortOrder: integer("sort_order").notNull().default(0),
     active: boolean("active").notNull().default(true),
     ...timestamps(),
   },
