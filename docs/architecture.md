@@ -111,7 +111,7 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 
 - **`/`** (`page.tsx`): prerendered, with no database. `shop-status.tsx` alone renders per request (D-78).
 - **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
-- **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key.
+- **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached.
 - **`submitBooking`** (`actions.ts`): the only server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
