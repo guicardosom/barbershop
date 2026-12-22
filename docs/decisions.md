@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: Dec 22, 2026 (through step 4)
+Last updated: Dec 22, 2026 (through the step 5 backend)
 
 Every decision made for this project, with why it was made and what it costs. `docs/plan.md` says what to build and in what order, `docs/architecture.md` shows how the code is laid out, and this file says why it is that way.
 
@@ -22,8 +22,8 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-02 | One service or one combo per booking | 1 | Active |
 | D-03 | Customers pay in the shop in version 1 | 1 | Active |
 | D-04 | The shop is made up | 1 | Active |
-| D-05 | Cancel or reschedule online until 2 hours before | 5 | Active (not built yet) |
-| D-06 | One reminder email each morning | 5 | Active (not built yet) |
+| D-05 | Cancel or reschedule online until 2 hours before | 5 | Active (screens not built yet) |
+| D-06 | One reminder email each morning | 5 | Active |
 | D-07 | A bot check and rate limits instead of one-time codes | 1 | Active |
 | D-08 | Free plans on Vercel and Neon for the demo | 1 | Active |
 
@@ -41,8 +41,8 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-16 | node-postgres (`pg`) | 1 | Active |
 | D-17 | Better Auth | 6 | Active (not built yet) |
 | D-18 | Luxon | 3 | Active |
-| D-19 | Resend | 5 | Active (not built yet) |
-| D-20 | Vercel Cron | 5 | Active (not built yet) |
+| D-19 | Resend | 5 | Active |
+| D-20 | Vercel Cron | 5 | Active |
 | D-21 | Cloudflare Turnstile and rate limits | 4 | Active |
 | D-22 | Vitest | 1 | Active |
 | D-23 | Playwright | 4 | Active |
@@ -73,9 +73,19 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-38 | Slots start every 15 minutes | 3 | Active |
 | D-39 | Booking window: 1 hour to 30 days ahead | 3 | Active |
 | D-40 | "Any barber" picks the least busy free barber | 3 | Active |
-| D-41 | Reschedule updates the same appointment | 5 | Active (not built yet) |
+| D-41 | Reschedule updates the same appointment | 5 | Active (screens not built yet) |
 | D-42 | A repeat submit returns the first booking | 3 | Active |
 | D-43 | A time that was never a slot is "time not offered" | 3 | Active |
+| D-83 | A reschedule changes the time and barber only | 5 | Active (screens not built yet) |
+
+**Email**
+
+| ID | Decision | Step | Status |
+|----|----------|------|--------|
+| D-79 | Emails are queued in the database | 5 | Active |
+| D-80 | No customer-typed text in emails | 5 | Active |
+| D-81 | A cancel or reschedule is also emailed | 5 | Active |
+| D-82 | No sending domain yet | 5 | Active |
 
 **Security and privacy**
 
@@ -169,12 +179,13 @@ Every decision made for this project, with why it was made and what it costs. `d
 - **Step:** 1 · **Status:** Active
 
 ### D-05 Cancel or reschedule online until 2 hours before
-- **Decision:** customers can cancel or reschedule online until 2 hours before the appointment.
-- **Step:** 5 · **Status:** Active (not built yet)
+- **Decision:** customers can cancel or reschedule online until 2 hours before the appointment. Exactly 2 hours before is still allowed. It is checked again after the rows are locked.
+- **Step:** 5 · **Status:** Active (screens not built yet)
 
 ### D-06 One reminder email each morning
-- **Decision:** one reminder email goes out each morning for the next day's appointments.
-- **Step:** 5 · **Status:** Active (not built yet)
+- **Decision:** one reminder email goes out each morning for the next day's booked online appointments, by the shop's calendar.
+- **Tradeoff:** a booking made after that morning's run for the next day gets no reminder, only its confirmation.
+- **Step:** 5 · **Status:** Active
 
 ### D-07 A bot check and rate limits instead of one-time codes
 - **Decision:** no one-time codes for guests.
@@ -242,13 +253,13 @@ The choices favour a small demo that one person can build and run for free, whil
 
 ### D-19 Resend
 - **Why:** a small API with a free plan, enough for demo email.
-- **Tradeoff:** the free plan has daily and monthly limits, sending to customers needs a verified domain, and retries are our own job.
-- **Step:** 5 · **Status:** Active (not built yet)
+- **Tradeoff:** the free plan has daily and monthly limits, sending to customers needs a verified domain (D-82), and retries are our own job. The app calls Resend's HTTP API with `fetch`, not their package, so the request and its errors are ours to keep up to date.
+- **Step:** 5 · **Status:** Active
 
 ### D-20 Vercel Cron
 - **Why:** scheduled work without another service.
-- **Tradeoff:** the free plan runs a job only once a day at an approximate time, set in UTC, so the local send time moves with daylight saving and a failed email may wait a day for its retry.
-- **Step:** 5 · **Status:** Active (not built yet)
+- **Tradeoff:** the free plan runs a job only once a day at an approximate time, set in UTC, so the local send time moves with daylight saving and a failed email may wait a day for its retry. The job runs at 12:00 UTC (7 to 9 am in Toronto), only on the production deployment, is not retried if it fails, and can run twice, so it is safe to repeat. It is allowed only with `Authorization: Bearer $CRON_SECRET`.
+- **Step:** 5 · **Status:** Active
 
 ### D-21 Cloudflare Turnstile and rate limits
 - **Why:** a free bot check that usually needs no puzzle from the customer.
@@ -350,8 +361,8 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 3 · **Status:** Active
 
 ### D-41 Reschedule updates the same appointment
-- **Decision:** the private link stays the same. The new time follows the booking window. The price is kept unless the service changes.
-- **Step:** 5 · **Status:** Active (not built yet)
+- **Decision:** the private link stays the same. The new time follows the booking window. The price is kept unless the service changes (online it cannot, D-83).
+- **Step:** 5 · **Status:** Active (screens not built yet)
 
 ### D-42 A repeat submit returns the first booking
 - **Decision:** the booking form sends a one-time submission ID, stored on the appointment as a unique SHA-256 hash. A repeat gets the first booking's manage link back, so only the hash is kept: reading the database is not enough to replay a submission. A double tap or a retried request returns the first booking instead of a "slot just taken" message or, with "any barber", a second booking.
@@ -361,6 +372,37 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** a time outside working hours, off the quarter hour, or outside the booking window gets "time not offered", not "slot just taken".
 - **Why:** the message matches what happened. The step 4 time list shows only real slots, so customers see it only when a page is stale.
 - **Step:** 3 · **Status:** Active
+
+### D-83 A reschedule changes the time and barber only
+- **Decision:** a customer can move a booking to another time or barber. The service, price and booked length stay, even if the service has been edited since. Another service means cancel and book again. If the service is no longer offered, the booking can only be cancelled.
+- **Why:** it reuses the barber and time screens.
+- **Tradeoff:** changing service takes two actions, and the old slot is given up first.
+- **Step:** 5 · **Status:** Active (screens not built yet)
+
+## Email
+
+### D-79 Emails are queued in the database
+- **Decision:** the booking, cancel or reschedule writes a row in `emails` in the same transaction. It is sent after the response, and the daily job sends whatever is still waiting. A sender claims the row for 5 minutes and sends with an idempotency key, so it is not sent twice. An email is given up after 5 attempts or once the appointment has started. A row holds no address and no text.
+- **Why:** a failed send never loses a booking, and nothing is forgotten if the server stops between the two.
+- **Tradeoff:** a table to run, and a failed email waits up to a day (C-07 is the larger answer). A retry more than 24 hours after a send whose answer was lost could send a second copy.
+- **Step:** 5 · **Status:** Active
+
+### D-80 No customer-typed text in emails
+- **Decision:** emails name the service, barber, time and price, never the customer's name.
+- **Why:** the booking form is public and the address is not verified (D-07), so typed text could be used to send someone else's words from the shop.
+- **Tradeoff:** no personal greeting.
+- **Step:** 5 · **Status:** Active
+
+### D-81 A cancel or reschedule is also emailed
+- **Why:** the customer has proof of the change, and notices if someone else used their link.
+- **Tradeoff:** more messages against the daily limit of the free plan.
+- **Step:** 5 · **Status:** Active
+
+### D-82 No sending domain yet
+- **Decision:** emails go from Resend's `onboarding@resend.dev`, so they reach only the Resend account's own address. The screens do not depend on email: the confirmation page will link to the manage page.
+- **Why:** the demo has no domain.
+- **Tradeoff:** visitors get no email, and those sends are recorded as failed. Verifying a domain later needs DNS records and a new `EMAIL_FROM` (`docs/deploy.md`).
+- **Step:** 5 · **Status:** Active
 
 ## Security and privacy
 
