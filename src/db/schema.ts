@@ -1,5 +1,5 @@
-// Data model for step 2. Decisions are recorded in docs/plan.md
-// ("Data model decisions").
+// Data model for step 2. Decisions are recorded in
+// docs/decisions.md ("Data model", D-26 to D-37).
 //
 // The double-booking rule (exclusion constraint on barber and time range)
 // is not here: Drizzle cannot express it, so it lives in the hand-written
@@ -50,6 +50,8 @@ export const services = pgTable(
     name: text("name").notNull(),
     durationMinutes: integer("duration_minutes").notNull(),
     priceCents: integer("price_cents").notNull(),
+    // Order on the booking screen: lowest first, then by name.
+    sortOrder: integer("sort_order").notNull().default(0),
     active: boolean("active").notNull().default(true),
     ...timestamps(),
   },
@@ -86,7 +88,7 @@ export const barberServices = pgTable(
 );
 
 // Shop-local wall-clock hours (America/Toronto), on purpose: "9 am" must stay
-// 9 am across daylight saving (docs/plan.md, Time). Step 3 converts them to UTC
+// 9 am across daylight saving (docs/decisions.md, D-26). Step 3 converts them to UTC
 // per date; instants elsewhere are timestamptz in UTC.
 // Several rows on one weekday make breaks: 09:00-12:00 and 13:00-18:00 leave
 // a lunch gap.
@@ -167,6 +169,12 @@ export const appointments = pgTable(
     manageTokenHash: text("manage_token_hash").unique(
       "appointments_manage_token_hash_key",
     ),
+    // SHA-256 hex of the one-time submission id sent by the booking form. A
+    // double tap or a retried request finds the first booking instead of
+    // making a second (docs/decisions.md, D-42), and gets its manage
+    // token back. Only the hash is stored, so someone who read the database
+    // cannot replay a submission id to get that token. Walk-ins have none.
+    submissionHash: text("submission_hash").unique("appointments_submission_hash_key"),
     ...timestamps(),
   },
   (t) => [
@@ -180,7 +188,31 @@ export const appointments = pgTable(
       "appointments_manage_token_hash_format",
       sql`${t.manageTokenHash} IS NULL OR ${t.manageTokenHash} ~ '^[0-9a-f]{64}$'`,
     ),
+    check(
+      "appointments_submission_hash_format",
+      sql`${t.submissionHash} IS NULL OR ${t.submissionHash} ~ '^[0-9a-f]{64}$'`,
+    ),
     index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
     index("appointments_customer_idx").on(t.customerId),
+  ],
+);
+
+// Fixed-window counters for the rate limits (docs/decisions.md,
+// D-45). One row per scope, client and window. The client is only ever a
+// keyed hash of the address (src/lib/client-address.ts), never the address.
+// Rows older than a day are deleted by the code that writes them.
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    scope: text("scope").notNull(),
+    keyHash: text("key_hash").notNull(),
+    windowStart: instant("window_start").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.scope, t.keyHash, t.windowStart] }),
+    check("rate_limits_key_hash_format", sql`${t.keyHash} ~ '^[0-9a-f]{64}$'`),
+    check("rate_limits_count_positive", sql`${t.count} > 0`),
+    index("rate_limits_window_start_idx").on(t.windowStart),
   ],
 );

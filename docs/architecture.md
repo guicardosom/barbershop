@@ -1,0 +1,132 @@
+# Architecture
+
+Last updated: Dec 22, 2026 (through the home page)
+
+A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
+
+| For | Read |
+|-----|------|
+| Requirements and the build order, with each step's status | `docs/plan.md` |
+| Every decision, with its reason and tradeoff | `docs/decisions.md` |
+| Releases, environment variables, Turnstile setup, logs and private links | `docs/deploy.md` |
+| Running and understanding the tests | `docs/testing.md` |
+| Shop details and the design files | `docs/brand.md` |
+| Commands and local setup | `README.md` |
+
+## What exists today
+
+Steps 1 to 4 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits) are done, and so is the home page. Steps 5 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+
+```mermaid
+flowchart LR
+  Browser["Browser: BookingFlow"]
+  Slots["GET /api/slots"]
+  Action["submitBooking (server action)"]
+  Conf["/book/confirmed/[token]"]
+  Guard["guardBooking: rate limit, then bot check"]
+  Rules["src/booking: listSlots, createBooking"]
+  CF["Cloudflare Turnstile"]
+  DB[("PostgreSQL on Neon")]
+  Browser --> Slots
+  Browser --> Action
+  Browser --> Conf
+  Slots --> Rules
+  Action --> Guard
+  Guard --> CF
+  Guard --> DB
+  Action --> Rules
+  Rules --> DB
+  Conf --> DB
+```
+
+## Layout
+
+```
+src/
+  db/            Schema, seed, the pooled connection, test guards
+  booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
+  lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
+  app/
+    page.tsx     Home page, with shop-status.tsx and shopfront.tsx
+    api/slots/   GET route: free start times for one day
+    api/health/  Health check
+    book/        The booking screens (one route) and the server action
+    book/confirmed/[token]/   The private confirmation page
+  components/    Header and small UI parts
+drizzle/         SQL migrations 0000 to 0005
+e2e/             Playwright tests and their support code
+docs/            Plan, deploy, testing, brand, this file, design images
+```
+
+The rules live in `src/booking/` as plain functions that take their dependencies (database, clock, secret) as arguments. Pages, the route handler and the server action only translate between HTTP and those functions, so the rules are tested without a browser or a web server.
+
+## Data (`src/db/`)
+
+- `schema.ts`: eight tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
+- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005` is generated and carries a hand-added grant.
+- `index.ts`: a Drizzle client over one small `pg` pool, reused across hot reloads in development.
+- `seed.ts`: upserts the shop's reference data with fixed ids, so it can be run again.
+- `test-db.ts`, `test-db-guard.ts`, `db-target.ts`: keep tests on a local database and show which Neon host a migration would change.
+
+## Booking rules (`src/booking/`)
+
+| File | Role |
+|------|------|
+| `config.ts` | Shop zone, 15-minute spacing, 1-hour lead, 30-day horizon |
+| `availability.ts` | Pure free-slot calculation. No database and no clock: `now` is passed in |
+| `assign.ts` | Order in which barbers are tried for "Any barber" |
+| `slots.ts` | `listSlots`: free start times for one day. Read only |
+| `create-booking.ts` | `createBooking`: the booking transaction |
+| `queries.ts` | All reads, plus `lockBarber` (`SELECT ... FOR UPDATE`) |
+| `input.ts` | Zod schema for a booking request |
+| `manage-token.ts` | The manage token and the hashes stored in the database |
+| `confirmation.ts` | Finds a booking from the token in the confirmation link |
+| `guard.ts` | Before a booking: rate limit, then bot check |
+| `submit.ts` | `placeBooking`: validates, books, and maps outcomes to the answers the screens show |
+| `display.ts` | Dates, times, prices and the week strip, always in Toronto time |
+
+### The booking transaction
+
+Why it is built this way: D-30 (overlap constraint), D-32 (row lock), D-40 ("Any barber"), D-42 (repeat submits) and D-50 (errors without personal data). For each candidate barber, in one transaction:
+
+1. Validate the input with Zod, and return an existing booking if this submission already booked.
+2. Choose candidates: the chosen barber, or every barber who offers the service, in `assign.ts` order.
+3. Lock the barber's row, look for the submission again, load that barber's day, check the slot with `isSlotFree`, then insert the customer and the appointment together with the token hash and the submission hash.
+4. If the barber is busy once locked, try the next candidate. "Slot taken" comes only when none is left, and "time not offered" when no barber ever had that time.
+5. Postgres errors are handled by code: `40P01` (deadlock) is retried up to three times, then counts as busy. `23P01` (overlap) counts as busy. A unique violation on the submission hash counts as a repeat.
+6. A database error leaves the function as a plain error with only the Postgres code, because Drizzle's own message would include the customer's name and email.
+
+## Other code (`src/lib/`)
+
+- `rate-limit.ts`: fixed-window counters in `rate_limits`, one upsert per attempt (D-45).
+- `client-address.ts`: the client address as a keyed hash (D-46).
+- `turnstile.ts`: the server-side Cloudflare check (D-47).
+- `log-error.ts`: logs the error type and Postgres code only.
+- `shop.ts`: name, phone, address and opening hours. The seed reads the hours too (D-77).
+- `shop-hours.ts`: the hours list and the open or closed status, in Toronto time.
+
+## Web (`src/app/`)
+
+The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
+
+- **`/`** (`page.tsx`): prerendered, with no database. `shop-status.tsx` alone renders per request (D-78).
+- **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
+- **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
+- **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
+- **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached.
+- **`submitBooking`** (`actions.ts`): the only server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
+- **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63).
+- **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
+
+## One booking, end to end
+
+1. `/book` renders with services and barbers from the database.
+2. The customer picks a service, a barber and a day. The browser calls `/api/slots`, which counts the lookup in `rate_limits` and returns free times.
+3. The customer enters details. On Book, the browser calls `submitBooking` with the choices, a one-time submission id and the Turnstile token.
+4. `guardBooking` counts the attempt, then checks the token with Cloudflare. A failure returns "too many attempts" or "bot check failed" and nothing is booked.
+5. `placeBooking` runs the booking transaction above and returns a result.
+6. On success the browser opens `/book/confirmed/<token>`. On a recoverable failure it shows the matching alert and keeps the details.
+
+## Known gaps and release steps
+
+What the tests do not cover is in `docs/testing.md`, "What is not covered". The release checklist is in `.github/pull_request_template.md`, and its setup steps are in `docs/deploy.md`.

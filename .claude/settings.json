@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env.local)",
+      "Read(./.env.test)",
+      "mcp__plugin_neon_neon__run_sql",
+      "mcp__plugin_neon_neon__run_sql_transaction",
+      "mcp__plugin_neon_neon__prepare_database_migration",
+      "mcp__plugin_neon_neon__complete_database_migration",
+      "mcp__plugin_neon_neon__delete_branch",
+      "mcp__plugin_neon_neon__delete_project",
+      "mcp__plugin_neon_neon__delete_postgres_database",
+      "mcp__plugin_neon_neon__delete_postgres_role",
+      "mcp__plugin_neon_neon__create_postgres_role",
+      "mcp__plugin_neon_neon__reset_postgres_role_password",
+      "mcp__plugin_neon_neon__reset_from_parent",
+      "mcp__plugin_neon_neon__restore_snapshot",
+      "mcp__plugin_neon_neon__finalize_branch_restore",
+      "mcp__plugin_neon_neon__get_connection_string"
+    ]
+  }
+}

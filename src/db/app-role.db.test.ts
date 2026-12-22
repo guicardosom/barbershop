@@ -13,12 +13,16 @@ const EXCLUSION_VIOLATION = "23P01";
 const LOGIN = "barbershop_test_web";
 
 // What the app may do, table by table. A new table fails the first test until
-// it is listed here and granted in a migration.
+// it is listed here and granted in a migration. Grants are table-wide, so a
+// new column needs none. Keep UPDATE on barbers: booking locks the barber's
+// row with SELECT ... FOR UPDATE, which needs it (src/booking/queries.ts).
+// src/booking/create-booking.db.test.ts runs all booking code as this role.
 const EXPECTED: Record<string, string[]> = {
   appointments: ["SELECT", "INSERT"],
   barber_services: ["SELECT", "INSERT"],
   barbers: ["SELECT", "INSERT", "UPDATE"],
   customers: ["SELECT", "INSERT"],
+  rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   services: ["SELECT", "INSERT", "UPDATE"],
   time_off: ["SELECT"],
   working_hours: ["SELECT", "INSERT", "UPDATE"],

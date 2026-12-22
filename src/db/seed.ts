@@ -15,6 +15,7 @@ import {
   services,
   workingHours,
 } from "./schema.ts";
+import { OPENING_HOURS } from "../lib/shop.ts";
 
 // Fixed ids keep the seed idempotent. Readable on purpose: the third group
 // says what kind of row it is (1 service, 2 barber, 3 working hours).
@@ -35,10 +36,10 @@ const BARBERS = {
 };
 
 const serviceRows = [
-  { id: SERVICES.haircut, name: "Haircut", durationMinutes: 30, priceCents: 3500 },
-  { id: SERVICES.beardTrim, name: "Beard trim", durationMinutes: 20, priceCents: 2000 },
-  { id: SERVICES.combo, name: "Haircut and beard trim", durationMinutes: 50, priceCents: 5000 },
-  { id: SERVICES.kidsCut, name: "Kids cut (under 12)", durationMinutes: 25, priceCents: 2500 },
+  { id: SERVICES.haircut, name: "Haircut", durationMinutes: 30, priceCents: 3500, sortOrder: 1 },
+  { id: SERVICES.beardTrim, name: "Beard trim", durationMinutes: 20, priceCents: 2000, sortOrder: 2 },
+  { id: SERVICES.combo, name: "Haircut and beard trim", durationMinutes: 50, priceCents: 5000, sortOrder: 3 },
+  { id: SERVICES.kidsCut, name: "Kids cut (under 12)", durationMinutes: 25, priceCents: 2500, sortOrder: 4 },
 ];
 
 const barberRows = [
@@ -56,19 +57,15 @@ const barberServiceRows = [
   { barberId: BARBERS.theo, serviceId: SERVICES.combo },
 ];
 
-// Shop-local times (America/Toronto). Weekday: 1 = Monday ... 7 = Sunday.
-// Tuesday to Saturday, with a lunch break between the two rows of each day.
-// Saturday closes early. Dana takes Wednesdays off.
+// Every barber works the shop's opening hours (src/lib/shop.ts), one row per
+// period, so lunch is the gap between two rows. Dana takes Wednesdays off.
 type Shift = { weekday: number; startTime: string; endTime: string };
 function week(skip: number[] = []): Shift[] {
-  const shifts: Shift[] = [];
-  for (const weekday of [2, 3, 4, 5, 6]) {
-    if (skip.includes(weekday)) continue;
-    const close = weekday === 6 ? "16:00" : "18:00";
-    shifts.push({ weekday, startTime: "09:00", endTime: "12:00" });
-    shifts.push({ weekday, startTime: "13:00", endTime: close });
-  }
-  return shifts;
+  return OPENING_HOURS.flatMap(({ days, periods }) =>
+    days.flatMap((weekday) =>
+      periods.map(([startTime, endTime]) => ({ weekday, startTime, endTime })),
+    ),
+  ).filter((shift) => !skip.includes(shift.weekday));
 }
 
 let hoursCounter = 0;
@@ -97,6 +94,7 @@ async function main() {
             name: sql`excluded.name`,
             durationMinutes: sql`excluded.duration_minutes`,
             priceCents: sql`excluded.price_cents`,
+            sortOrder: sql`excluded.sort_order`,
             updatedAt: sql`now()`,
           },
         });
