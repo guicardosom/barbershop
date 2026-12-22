@@ -34,7 +34,7 @@ export async function resetAndMigrate(pool: Pool, db: TestDb) {
 /** Removes all rows but keeps the schema. */
 export async function truncateAll(pool: Pool) {
   await pool.query(`
-    TRUNCATE appointments, customers, time_off, working_hours,
+    TRUNCATE emails, appointments, customers, time_off, working_hours,
       barber_services, barbers, services, rate_limits RESTART IDENTITY CASCADE;
   `);
 }

@@ -17,6 +17,7 @@ import {
   text,
   time,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -31,6 +32,15 @@ export const appointmentSource = pgEnum("appointment_source", [
   "online",
   "walk_in",
 ]);
+
+export const emailKind = pgEnum("email_kind", [
+  "confirmation",
+  "reminder",
+  "rescheduled",
+  "cancelled",
+]);
+
+export const emailStatus = pgEnum("email_status", ["pending", "sent", "failed", "skipped"]);
 
 // Shared columns. Instants are always timestamptz (stored as UTC).
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -214,5 +224,38 @@ export const rateLimits = pgTable(
     check("rate_limits_key_hash_format", sql`${t.keyHash} ~ '^[0-9a-f]{64}$'`),
     check("rate_limits_count_positive", sql`${t.count} > 0`),
     index("rate_limits_window_start_idx").on(t.windowStart),
+  ],
+);
+
+// The email queue. A row is written in the same transaction as the change it
+// reports, so a failed send never loses a booking and can be retried. It holds
+// no address and no text: those are built from the appointment when sending.
+export const emails = pgTable(
+  "emails",
+  {
+    id: id(),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id, { onDelete: "restrict" }),
+    kind: emailKind("kind").notNull(),
+    // The appointment time this email is about. If the booking has moved since,
+    // the email is stale and is not sent.
+    startsAt: instant("starts_at").notNull(),
+    status: emailStatus("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    // A sender holds the row until this time, so two cannot send it at once.
+    claimedUntil: instant("claimed_until"),
+    sentAt: instant("sent_at"),
+    // A status and error name only, never a message (it can hold an address).
+    lastError: text("last_error"),
+    ...timestamps(),
+  },
+  (t) => [
+    check("emails_attempts_not_negative", sql`${t.attempts} >= 0`),
+    uniqueIndex("emails_one_reminder_key")
+      .on(t.appointmentId, t.startsAt)
+      .where(sql`${t.kind} = 'reminder'`),
+    index("emails_appointment_idx").on(t.appointmentId),
+    index("emails_pending_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
   ],
 );
