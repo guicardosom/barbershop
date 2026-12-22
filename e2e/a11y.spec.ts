@@ -17,6 +17,7 @@ import {
   fillDetails,
   findDayWithTimes,
   heading,
+  noHorizontalScroll,
   pickTime,
   setTurnstileMode,
   stubTurnstile,
@@ -35,6 +36,23 @@ async function expectNoViolations(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await stubTurnstile(page, "pass");
+});
+
+test("home page at 360 x 640", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/");
+  const status = page.getByRole("status");
+  await expect(status).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("link", { name: "Book an appointment" })).toBeInViewport({ ratio: 1 });
+  await noHorizontalScroll(page);
+  await expectNoViolations(page);
+
+  // The longest status there is stays on one line. The real one follows the clock.
+  const height = await status.locator("p").evaluate((p) => {
+    p.innerHTML = "<strong>Closed</strong>, opens Wednesday at 9 a.m.";
+    return p.getBoundingClientRect().height;
+  });
+  expect(height, "status wraps").toBeLessThan(30);
 });
 
 test("service, barber and time screens", async ({ page }) => {
