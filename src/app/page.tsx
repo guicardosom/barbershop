@@ -17,22 +17,26 @@ export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 lg:grid lg:max-w-[1132px] lg:grid-cols-[1fr_520px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:py-12">
-        <div className="flex flex-col gap-3 lg:gap-5">
+        <div className="flex flex-col gap-3 text-center lg:w-full lg:max-w-[440px] lg:gap-5">
           <p className="text-sm font-semibold leading-5 text-copper lg:text-base lg:leading-6">
             Neighbourhood barbershop · Toronto
           </p>
-          <h1 className="text-[34px] leading-10 lg:text-[56px] lg:leading-[62px]">
-            A good haircut, booked in a minute.
+          <h1 className="text-[30px] leading-9 lg:text-[40px] lg:leading-[46px] xl:text-[44px] xl:leading-[50px]">
+            A good haircut,
+            <br /> booked in a minute.
           </h1>
-          <p className="text-muted lg:text-xl lg:leading-[30px]">
+          <p className="text-[15px] text-muted lg:text-xl lg:leading-[30px]">
             Choose a service, a barber and a time.
           </p>
-          <Link href="/book" className={buttonClass("primary", "mt-2 lg:max-w-xs")}>
-            Book an appointment
-          </Link>
-          <p className="text-center text-sm leading-5 text-muted lg:text-left">
-            No account needed. You pay in the shop.
-          </p>
+          {/* The column above is as wide as the drawing, so the two share a centre. */}
+          <div className="flex flex-col gap-3 lg:items-center lg:gap-5">
+            <Link href="/book" className={buttonClass("primary", "mt-2 lg:max-w-xs")}>
+              Book an appointment
+            </Link>
+            <p className="text-sm leading-5 text-muted">
+              No account needed. You pay in the shop.
+            </p>
+          </div>
         </div>
 
         <section
@@ -82,7 +86,7 @@ export default function Home() {
           </div>
         </section>
 
-        <Shopfront className="w-full max-w-[480px] lg:col-start-1 lg:row-start-2 lg:max-w-[440px] lg:self-start" />
+        <Shopfront className="w-full max-w-[480px] self-center lg:col-start-1 lg:row-start-2 lg:max-w-[440px] lg:self-start" />
       </div>
 
       <footer className="mt-auto border-t border-line">
