@@ -3,12 +3,8 @@
 // page shows: no email, no phone. Never log the token.
 import { and, eq, ne } from "drizzle-orm";
 import { appointments, barbers, customers, services } from "../db/schema";
-import { manageTokenHash } from "./manage-token";
+import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
 import type { Db } from "./queries";
-
-// HMAC-SHA256 as base64url is always 43 characters. Anything else cannot be a
-// token, so it is refused before the database is asked.
-const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 export type Confirmation = {
   serviceName: string;

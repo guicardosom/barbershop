@@ -57,11 +57,16 @@ const offersService = (serviceId: string) => sql`EXISTS (
     AND ${barberServices.serviceId} = ${serviceId}
 )`;
 
+/** Leaves out the appointment being moved, so it does not block itself. */
+const notThe = (appointmentId: string | undefined) =>
+  appointmentId ? ne(appointments.id, appointmentId) : undefined;
+
 /** Active barbers who offer the service, with their load that shop day. */
 export async function barberLoads(
   db: Executor,
   serviceId: string,
   day: DayBounds,
+  ignoreAppointmentId?: string,
 ): Promise<BarberLoad[]> {
   const rows = await db
     .select({ id: barbers.id, name: barbers.name, appointmentsThatDay: count(appointments.id) })
@@ -73,6 +78,7 @@ export async function barberLoads(
         ne(appointments.status, "cancelled"),
         gte(appointments.startsAt, day.start),
         lt(appointments.startsAt, day.end),
+        notThe(ignoreAppointmentId),
       ),
     )
     .where(and(eq(barbers.active, true), offersService(serviceId)))
@@ -131,6 +137,7 @@ export async function barberDay(
   tx: Executor,
   barberId: string,
   day: DayBounds,
+  ignoreAppointmentId?: string,
 ): Promise<{ hours: WorkingWindow[]; timeOff: Busy[]; appointments: Busy[] }> {
   // One after another: a transaction is one connection, and node-postgres
   // does not allow overlapping queries on it.
@@ -153,6 +160,7 @@ export async function barberDay(
         ne(appointments.status, "cancelled"),
         lt(appointments.startsAt, day.end),
         gt(appointments.endsAt, day.start),
+        notThe(ignoreAppointmentId),
       ),
     );
   return { hours, timeOff: off, appointments: booked };
@@ -173,5 +181,25 @@ export async function findBySubmission(db: Executor, submissionId: string) {
     .from(appointments)
     .leftJoin(customers, eq(customers.id, appointments.customerId))
     .where(eq(appointments.submissionHash, submissionHash(submissionId)));
+  return row;
+}
+
+/**
+ * The booking a manage link points to, found by the token's hash. With `lock`,
+ * the appointment row is held until the transaction ends.
+ */
+export async function findByManageTokenHash(db: Executor, tokenHash: string, lock = false) {
+  const query = db
+    .select({
+      id: appointments.id,
+      barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
+      status: appointments.status,
+      startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
+    })
+    .from(appointments)
+    .where(eq(appointments.manageTokenHash, tokenHash));
+  const [row] = await (lock ? query.for("update") : query);
   return row;
 }

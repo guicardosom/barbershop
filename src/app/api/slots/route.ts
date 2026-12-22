@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getDb } from "@/db";
+import { movingBooking } from "@/booking/change-booking";
 import { listSlots } from "@/booking/slots";
 import { clientAddress, clientKeyHash, getRateLimitSecret } from "@/lib/client-address";
 import { hitRateLimit } from "@/lib/rate-limit";
@@ -37,7 +38,9 @@ export async function GET(request: Request) {
         barberId: params.get("barberId"),
         date: params.get("date"),
       },
-      { db, now: () => now },
+      // Rescheduling: the token goes in a header, not the URL, so it is not
+      // in request logs. It only lets a booking's own time count as free.
+      { db, now: () => now, moving: await movingBooking(db, request.headers.get("x-manage-token")) },
     );
     if (!result.ok) {
       const status = result.reason === "invalid_input" ? 400 : 404;

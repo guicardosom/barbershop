@@ -16,6 +16,10 @@ export function manageToken(appointmentId: string, secret: Buffer): string {
   return createHmac("sha256", secret).update(appointmentId).digest("base64url");
 }
 
+// HMAC-SHA256 as base64url is always 43 characters. Anything else cannot be a
+// token, so it is refused before the database is asked.
+export const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+
 /** SHA-256 hex, as stored in appointments.manage_token_hash. */
 export function manageTokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
