@@ -2,7 +2,22 @@
 
 A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers. The full plan is in [docs/plan.md](docs/plan.md).
 
-**Status:** step 4 of 9 (customer booking screens). A guest can book at `/book`, with a bot check and rate limits. No emails, cancel or reschedule, or staff screens yet.
+**Status:** step 4 of 9 is done (customer booking screens). A guest can book at `/book`, with a bot check and rate limits. No emails, cancel or reschedule, or staff screens yet. Step 5 is next.
+
+## Documentation
+
+Each fact lives in one document. Read them in this order:
+
+| Document | What it holds |
+|----------|---------------|
+| [docs/plan.md](docs/plan.md) | Goal, scope, requirements and the build order, with each step's status |
+| [docs/architecture.md](docs/architecture.md) | How the code is laid out and how one booking moves through it |
+| [docs/decisions.md](docs/decisions.md) | Every decision with its reason and tradeoff, each with an ID like D-30 |
+| [docs/deploy.md](docs/deploy.md) | Releases, environment variables, Turnstile setup, logs and private links |
+| [docs/testing.md](docs/testing.md) | How to run and understand the tests |
+| [docs/brand.md](docs/brand.md) | The shop's details and the design files |
+
+`decisions.md` and `architecture.md` are updated in the same pull request as the change they describe.
 
 ## Stack
 

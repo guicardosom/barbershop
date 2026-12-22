@@ -1,5 +1,5 @@
 // Fixed-window rate limits kept in PostgreSQL, because serverless instances
-// share no memory (docs/plan.md, "Bot check and rate limits"). Each attempt is
+// share no memory (docs/decisions.md, D-45). Each attempt is
 // one upsert on (scope, client hash, window). A fixed window lets a client
 // spend its limit at the end of one window and again at the start of the next,
 // so the real ceiling is up to twice the limit over a short stretch. That is
@@ -8,7 +8,7 @@ import { lt, sql } from "drizzle-orm";
 import { rateLimits } from "../db/schema";
 import type { Db } from "../booking/queries";
 
-/** The limits from docs/plan.md. */
+/** The limits from docs/decisions.md (D-45). */
 export const LIMITS = {
   booking: { limit: 5, windowSeconds: 10 * 60 },
   slots: { limit: 60, windowSeconds: 60 },

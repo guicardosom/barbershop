@@ -8,6 +8,7 @@
 - [ ] CI is green and the CodeRabbit comments are read
 - [ ] A new table or kind of write has its grant in a migration and is listed in `src/db/app-role.db.test.ts`
 - [ ] `pnpm db:generate` reports no changes
+- [ ] `docs/decisions.md` and `docs/architecture.md` are updated for any decision, layout, data model or flow this PR changes (or nothing in them changed). `docs/plan.md` and the `README.md` status line show the step's status
 
 ## Release (PR from `development` into `master`)
 

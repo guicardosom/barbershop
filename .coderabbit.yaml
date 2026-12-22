@@ -39,7 +39,7 @@ reviews:
 
         Exception: `working_hours.start_time` and `end_time` are `time`
         columns holding shop-local wall-clock hours on purpose, so "9 am"
-        stays 9 am across daylight saving (docs/plan.md, Time). Do not flag
+        stays 9 am across daylight saving (docs/decisions.md, D-26). Do not flag
         them or the seed values written to them.
     - path: "**/*.{ts,tsx,js,mjs,sql,json,yml,yaml,md}"
       instructions: |

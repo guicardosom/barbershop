@@ -1,4 +1,4 @@
-// Who is asking, for the rate limits (docs/plan.md, "Security and privacy").
+// Who is asking, for the rate limits (docs/decisions.md, D-46).
 //
 // On Vercel the client address is the first value of `x-forwarded-for`. Vercel
 // documents that it overwrites this header and does not forward external

@@ -3,7 +3,7 @@
 //
 // Working hours are shop-local wall-clock times. They are turned into UTC
 // instants for each date separately, so "9 am" stays 9 am across daylight
-// saving (docs/plan.md, "Time").
+// saving (docs/decisions.md, D-26).
 import { DateTime } from "luxon";
 import { MAX_AHEAD, MIN_LEAD, SHOP_ZONE, SLOT_MINUTES } from "./config";
 

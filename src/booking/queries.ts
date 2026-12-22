@@ -110,8 +110,8 @@ export async function barberOffersService(db: Executor, barberId: string, servic
 }
 
 /**
- * Locks the barber's row until the transaction ends (docs/plan.md, "Time
- * off"). Every transaction that adds or moves an appointment, or adds time
+ * Locks the barber's row until the transaction ends (docs/decisions.md,
+ * D-32). Every transaction that adds or moves an appointment, or adds time
  * off, must call this before it checks anything. Needs the app's UPDATE grant
  * on barbers. Returns false if the barber is inactive or does not offer the
  * service (any more).

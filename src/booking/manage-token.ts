@@ -1,4 +1,4 @@
-// Manage token for the customer's private link (docs/plan.md, "Manage token").
+// Manage token for the customer's private link (docs/decisions.md, D-44).
 // token = HMAC-SHA256(secret, appointment id), so emails can rebuild the link
 // from the id. The database stores only SHA-256(token), so a database leak
 // cannot be used to change bookings.

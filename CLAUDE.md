@@ -2,7 +2,7 @@
 
 # Barbershop booking system
 
-Portfolio demo: customers book a haircut online as guests and the shop is never double-booked. One made-up shop, one location, several barbers. The full plan is in `docs/plan.md`. Read it before starting any step.
+Portfolio demo: customers book a haircut online as guests and the shop is never double-booked. One made-up shop, one location, several barbers. The full plan is in `docs/plan.md`. Read it before starting any step. `docs/decisions.md` records every decision with its tradeoff (IDs like D-30), and `docs/architecture.md` maps the code.
 
 ## Rules (always follow)
 
@@ -22,12 +22,19 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - GitHub Actions for CI, Vercel for hosting
 - Cache Components is enabled in `next.config.ts`. Routes that read the database or request data must wait for a request (for example `await connection()`).
 
+## Keep the docs current
+
+- A change that adds, changes or drops a decision, or changes the code layout, the data model or a request flow, updates `docs/decisions.md` and `docs/architecture.md` in the same pull request. Do not leave it for a later step.
+- New decisions get the next free ID at the end of their area. Never reuse or renumber an ID. A replaced decision stays, marked `Replaced by D-nn`.
+- The step plan says which parts of those two files will change. The pull request checklist asks for it.
+- When a step finishes, update its status in `docs/plan.md` and the status line in `README.md`.
+
 ## Conventions from the plan
 
 - TypeScript end to end, one repository, one Next.js app.
 - Store all times in UTC. Show shop local time (America/Toronto). Test daylight saving changes.
 - Double booking is prevented by a PostgreSQL exclusion constraint on barber and time range, added as a hand-written SQL migration (Drizzle does not generate it).
-- Every transaction that adds or moves an appointment, or adds time off, first locks the barber's row (`SELECT ... FOR UPDATE`). A path that skips the lock brings the time-off race back. See `docs/plan.md`.
+- Every transaction that adds or moves an appointment, or adds time off, first locks the barber's row (`SELECT ... FOR UPDATE`). A path that skips the lock brings the time-off race back. See `docs/decisions.md` (D-32).
 - Role checks happen on the server. Barbers see only their own schedule. The owner has full access.
 - Collect only the contact details needed for booking. Never log personal data.
 - A failed email never loses a booking. Emails are retried.

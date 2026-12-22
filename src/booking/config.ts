@@ -1,4 +1,4 @@
-// Booking rules from docs/plan.md ("Booking rules"). One shop, one time zone.
+// Booking rules from docs/decisions.md (D-38, D-39). One shop, one time zone.
 export const SHOP_ZONE = "America/Toronto";
 
 /** Slots start every 15 minutes, on the quarter hour (shop-local time). */
