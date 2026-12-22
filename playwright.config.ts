@@ -71,8 +71,13 @@ export default defineConfig({
       RATE_LIMIT_SECRET: E2E_RATE_LIMIT_SECRET,
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: TURNSTILE_TEST_SITE_KEY,
       TURNSTILE_SECRET_KEY: TURNSTILE_TEST_SECRET,
-      // Answers Cloudflare's siteverify locally, so the suite needs no internet.
-      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/siteverify-stub.cjs`.trim(),
+      // Set here so a real key in .env.local is never used: the stub answers.
+      RESEND_API_KEY: "e2e-not-a-key",
+      EMAIL_FROM: "shop@example.com",
+      APP_URL: E2E_BASE_URL,
+      // Answers Cloudflare's siteverify and Resend locally.
+      NODE_OPTIONS:
+        `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/siteverify-stub.cjs --require ./e2e/support/resend-stub.cjs`.trim(),
     },
   },
 });

@@ -1,10 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { getDb } from "@/db";
 import { guardBooking } from "@/booking/guard";
 import { getManageTokenSecret } from "@/booking/manage-token";
 import { placeBooking, type SubmitResult } from "@/booking/submit";
+import { sendQueued } from "@/email/send-queued";
 import { logError } from "@/lib/log-error";
 
 // The booking form's action. The input is untrusted: placeBooking checks all of
@@ -25,6 +27,10 @@ export async function submitBooking(input: unknown): Promise<SubmitResult> {
       db,
       now: () => new Date(),
       secret: getManageTokenSecret(),
+      // After the answer, so the customer does not wait for Resend. A failure
+      // here leaves the email queued and does not touch the booking.
+      onEmailQueued: (emailId) =>
+        after(() => sendQueued(db, emailId).catch((error) => logError("sendQueued", error))),
     });
   } catch (error) {
     logError("submitBooking", error);

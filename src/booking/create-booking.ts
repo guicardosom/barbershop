@@ -4,7 +4,8 @@
 // Per candidate barber, one transaction:
 //   lock the barber's row -> look for this submission -> load the barber's day
 //   -> check the slot with the same rules as the slot list -> insert the
-//   customer and the appointment, with the manage token hash.
+//   customer and the appointment, with the manage token hash, and queue the
+//   confirmation email.
 // The exclusion constraint still guards the insert, so even a path that
 // forgot the lock could not double-book. The lock is what makes time off safe.
 //
@@ -14,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { PG, pgErrorInfo } from "../db/pg-error";
 import { appointments, customers } from "../db/schema";
+import { queueEmail } from "../email/queue";
 import { rankBarbers } from "./assign";
 import { isSlotFree, shopDay } from "./availability";
 import { bookingInput, type BookingInput } from "./input";
@@ -66,6 +68,8 @@ export type BookingDeps = {
   now: () => Date;
   secret: Buffer;
   sleep?: (ms: number) => Promise<void>;
+  /** A new booking's confirmation was queued (after the commit), to be sent. */
+  onEmailQueued?: (emailId: string) => void;
   /** Tests only: runs inside the transaction, right after the lock. */
   afterLock?: (barberId: string) => Promise<void>;
 };
@@ -85,7 +89,7 @@ const DEADLOCK_BACKOFF_MS = [50, 100, 200];
 // a less clear message, and step 4 has a path for "slot just taken" already.
 
 type Attempt =
-  | { kind: "booked"; booking: Booking }
+  | { kind: "booked"; booking: Booking; emailId: string }
   | { kind: "repeat" }
   /** The slot exists for this barber but is busy. */
   | { kind: "busy" }
@@ -141,7 +145,10 @@ async function book(raw: unknown, deps: BookingDeps): Promise<BookingResult> {
   let offered = false;
   for (const barberId of candidates) {
     const attempt = await tryBarber(deps, { input, service, day, now, barberId });
-    if (attempt.kind === "booked") return { ok: true, ...attempt.booking };
+    if (attempt.kind === "booked") {
+      deps.onEmailQueued?.(attempt.emailId);
+      return { ok: true, ...attempt.booking };
+    }
     if (attempt.kind !== "not_offered") offered = true;
     // A busy slot may be busy with this very submission (a double tap that
     // got there first), so look before moving on or answering "slot taken".
@@ -203,8 +210,15 @@ async function tryBarber(
           manageTokenHash: manageTokenHash(token),
           submissionHash: submissionHash(input.submissionId),
         });
+        // In this transaction, so a booking cannot exist without its email.
+        const emailId = await queueEmail(tx, {
+          appointmentId: id,
+          kind: "confirmation",
+          startsAt: input.startsAt,
+        });
         return {
           kind: "booked",
+          emailId,
           booking: {
             appointmentId: id,
             barberId,

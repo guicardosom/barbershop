@@ -34,3 +34,6 @@ node_modules/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Emails the end-to-end tests recorded
+/.e2e/
