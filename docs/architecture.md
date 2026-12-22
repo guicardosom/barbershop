@@ -47,7 +47,7 @@ src/
   booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
   lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
   app/
-    page.tsx     Home page, with shop-status.tsx and shopfront.tsx
+    page.tsx     Home page, with shop-status.tsx and barber-tools.tsx
     api/slots/   GET route: free start times for one day
     api/health/  Health check
     book/        The booking screens (one route) and the server action

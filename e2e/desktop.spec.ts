@@ -28,21 +28,28 @@ for (const width of [1280, 768]) {
   });
 }
 
-test("the home page has two columns", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("status")).toBeVisible();
-  await noHorizontalScroll(page);
+for (const width of [1280, 768]) {
+  test(`the home page sits in a 640 px card at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("status")).toBeVisible();
+    // The home page's card sits inside a full-width wrapper, above the footer.
+    const card = await page.locator("main > div > div").first().boundingBox();
+    expect(Math.round(card!.width)).toBe(640);
+    await noHorizontalScroll(page);
 
-  const button = (await page.getByRole("link", { name: "Book an appointment" }).boundingBox())!;
-  const card = (await page.getByRole("region", { name: "Visit us" }).boundingBox())!;
-  expect(card.x).toBeGreaterThan(button.x + button.width);
+    // One column: the button is above the "Visit us" box.
+    const button = (await page.getByRole("link", { name: "Book an appointment" }).boundingBox())!;
+    const visit = (await page.getByRole("region", { name: "Visit us" }).boundingBox())!;
+    expect(visit.y).toBeGreaterThan(button.y + button.height);
 
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .exclude("nextjs-portal")
-    .analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
-});
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .exclude("nextjs-portal")
+      .analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+}
 
 test("the time tiles are a three-column grid with the price in the summary bar", async ({ page }) => {
   await stubTurnstile(page, "pass");

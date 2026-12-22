@@ -4,46 +4,47 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { SHOP } from "@/lib/shop";
 import { openingHourRows } from "@/lib/shop-hours";
+import { BarberTools } from "./barber-tools";
 import { ShopStatus, ShopStatusSkeleton } from "./shop-status";
-import { Shopfront } from "./shopfront";
 
 export const metadata: Metadata = { title: SHOP.name };
 
-// One row of the "Visit us" card: title above the detail, side by side on desktop.
+// One row of the "Visit us" card: title above the detail, side by side from 768 px.
 const row =
-  "flex min-h-[68px] flex-col justify-center py-2 lg:min-h-14 lg:flex-row lg:items-center lg:justify-between lg:gap-4";
+  "flex min-h-[68px] flex-col justify-center py-2 md:min-h-14 md:flex-row md:items-center md:justify-between md:gap-4";
 
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 lg:grid lg:max-w-[1132px] lg:grid-cols-[1fr_520px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:py-12">
-        <div className="flex flex-col gap-3 text-center lg:w-full lg:max-w-[440px] lg:gap-5">
-          <p className="text-sm font-semibold leading-5 text-copper lg:text-base lg:leading-6">
+      {/* One column. From 768 px it sits in a 640 px card, like the booking screens. */}
+      <div className="mx-auto flex w-full max-w-xl flex-col px-4 py-6 md:mt-10 md:mb-16 md:max-w-160 md:rounded-3xl md:border md:border-line md:bg-surface md:p-10">
+        <div className="flex flex-col gap-3 text-center md:gap-4 md:text-left">
+          <p className="text-sm font-semibold leading-5 text-copper md:text-base md:leading-6">
             Neighbourhood barbershop · Toronto
           </p>
-          <h1 className="text-[30px] leading-9 lg:text-[40px] lg:leading-[46px] xl:text-[44px] xl:leading-[50px]">
+          <h1 className="text-[30px] leading-9 md:text-[44px] md:leading-[50px]">
             A good haircut,
-            <br /> booked in a minute.
+            <br className="md:hidden" /> booked in a minute.
           </h1>
-          <p className="text-[15px] text-muted lg:text-xl lg:leading-[30px]">
+          <p className="text-[15px] text-muted md:text-lg md:leading-7">
             Choose a service, a barber and a time.
           </p>
-          {/* The column above is as wide as the drawing, so the two share a centre. */}
-          <div className="flex flex-col gap-3 lg:items-center lg:gap-5">
-            <Link href="/book" className={buttonClass("primary", "mt-2 lg:max-w-xs")}>
-              Book an appointment
-            </Link>
-            <p className="text-sm leading-5 text-muted">
-              No account needed. You pay in the shop.
-            </p>
-          </div>
+        </div>
+
+        <BarberTools className="mt-4" />
+
+        <div className="mt-5 flex flex-col gap-3 text-center md:mt-6 md:gap-2">
+          <Link href="/book" className={buttonClass("primary")}>
+            Book an appointment
+          </Link>
+          <p className="text-sm leading-5 text-muted">No account needed. You pay in the shop.</p>
         </div>
 
         <section
           aria-labelledby="visit"
-          className="mt-6 flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:gap-5 lg:self-start lg:p-8"
+          className="mt-10 flex flex-col gap-4 rounded-card border border-line bg-surface p-4 md:mt-8 md:bg-cream md:p-6"
         >
-          <h2 id="visit" className="text-2xl leading-[30px] lg:text-[32px] lg:leading-[38px]">
+          <h2 id="visit" className="text-2xl leading-[30px] md:text-[28px] md:leading-[34px]">
             Visit us
           </h2>
           <Suspense fallback={<ShopStatusSkeleton />}>
@@ -85,12 +86,10 @@ export default function Home() {
             </ul>
           </div>
         </section>
-
-        <Shopfront className="w-full max-w-[480px] self-center lg:col-start-1 lg:row-start-2 lg:max-w-[440px] lg:self-start" />
       </div>
 
       <footer className="mt-auto border-t border-line">
-        <p className="mx-auto w-full max-w-[1132px] px-4 py-6 text-sm leading-5 text-muted">
+        <p className="mx-auto w-full max-w-160 px-4 py-6 text-sm leading-5 text-muted md:px-0">
           {SHOP.name} is a demo for an online booking system. The shop is not real.
         </p>
       </footer>
