@@ -79,6 +79,8 @@ variables inline for the one command, with the local URL.
 
 ## End-to-end tests (Playwright)
 
+The reasons for these choices (own database, production build, stubbed Cloudflare, no retries) are in `docs/decisions.md`, D-71 to D-74.
+
 `pnpm test:e2e` builds the app, starts it on **port 3100** and runs the tests in a browser. It needs the Docker database from the setup above, and `TEST_DATABASE_URL` in `.env.test`.
 
 - **Its own database.** `e2e/global-setup.ts` drops and recreates `barbershop_e2e` before every run, migrates it, creates the app's limited login and seeds the shop. The server connects as that login, so the tests also prove the app works with its limited permissions. Between tests the bookings, time off and rate limit counters are emptied (`e2e/support/db.ts`).

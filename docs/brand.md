@@ -16,9 +16,4 @@ All three live in one place, `src/lib/shop.ts`.
 
 The screens are in `docs/design/`, named `NN-<screen>[-<state>][-desktop].png`: a two-digit prefix in flow order, kebab-case, mobile (360 px) unsuffixed, and `-desktop` for the 1280 px version. Errors are `06-error-<case>.png`. Colours, fonts, radius and component styles are in `src/app/globals.css` (Tailwind `@theme`). Fonts are Fraunces (headings) and Inter (body) through `next/font`.
 
-Step 4 choices that later steps must keep:
-
-- The booking flow is one route, `/book`, with four steps: service, barber, date and time, details. The confirmation is not a numbered step.
-- "Any barber" is the first and pre-selected option. The confirmation names the barber who was assigned.
-- The date picker is a week strip. It never marks days that have free times.
-- Confirmation version 1 tells the customer to call the shop. Step 5 replaces that line with the email note and removes the phone line (see `src/lib/shop.ts`).
+The step 4 design choices that later steps must keep (one `/book` route, "Any barber" first, the week strip, the confirmation text) are recorded in `docs/decisions.md`, "Booking screens" (D-53 to D-65).

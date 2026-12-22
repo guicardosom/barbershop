@@ -1,5 +1,5 @@
-// Data model for step 2. Decisions are recorded in docs/plan.md
-// ("Data model decisions").
+// Data model for step 2. Decisions are recorded in
+// docs/decisions.md ("Data model", D-26 to D-37).
 //
 // The double-booking rule (exclusion constraint on barber and time range)
 // is not here: Drizzle cannot express it, so it lives in the hand-written
@@ -88,7 +88,7 @@ export const barberServices = pgTable(
 );
 
 // Shop-local wall-clock hours (America/Toronto), on purpose: "9 am" must stay
-// 9 am across daylight saving (docs/plan.md, Time). Step 3 converts them to UTC
+// 9 am across daylight saving (docs/decisions.md, D-26). Step 3 converts them to UTC
 // per date; instants elsewhere are timestamptz in UTC.
 // Several rows on one weekday make breaks: 09:00-12:00 and 13:00-18:00 leave
 // a lunch gap.
@@ -171,7 +171,7 @@ export const appointments = pgTable(
     ),
     // SHA-256 hex of the one-time submission id sent by the booking form. A
     // double tap or a retried request finds the first booking instead of
-    // making a second (docs/plan.md, "Repeat submits"), and gets its manage
+    // making a second (docs/decisions.md, D-42), and gets its manage
     // token back. Only the hash is stored, so someone who read the database
     // cannot replay a submission id to get that token. Walk-ins have none.
     submissionHash: text("submission_hash").unique("appointments_submission_hash_key"),
@@ -197,8 +197,8 @@ export const appointments = pgTable(
   ],
 );
 
-// Fixed-window counters for the rate limits (docs/plan.md, "Security and
-// privacy"). One row per scope, client and window. The client is only ever a
+// Fixed-window counters for the rate limits (docs/decisions.md,
+// D-45). One row per scope, client and window. The client is only ever a
 // keyed hash of the address (src/lib/client-address.ts), never the address.
 // Rows older than a day are deleted by the code that writes them.
 export const rateLimits = pgTable(
