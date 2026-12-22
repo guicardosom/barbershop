@@ -8,12 +8,12 @@ import { MAX_AHEAD, MIN_LEAD, SHOP_ZONE } from "./config";
 const shop = (instant: Date) => DateTime.fromJSDate(instant, { zone: SHOP_ZONE }).setLocale("en");
 const shopDate = (date: string) => DateTime.fromISO(date, { zone: SHOP_ZONE, locale: "en" });
 
-/** "9:00 a.m.", "12:30 p.m.". Hand-made, so it does not depend on the browser's locale data. */
+/** "9:00 am", "12:30 pm". Hand-made, so it does not depend on the browser's locale data. */
 export function formatTime(instant: Date): string {
   const local = shop(instant);
   const hour = local.hour % 12 === 0 ? 12 : local.hour % 12;
   const minute = String(local.minute).padStart(2, "0");
-  return `${hour}:${minute} ${local.hour < 12 ? "a.m." : "p.m."}`;
+  return `${hour}:${minute} ${local.hour < 12 ? "am" : "pm"}`;
 }
 
 /** "$35" or "$35.50". */
@@ -31,12 +31,12 @@ export function formatDayHeadingAt(instant: Date): string {
   return shop(instant).toFormat("cccc, LLLL d");
 }
 
-/** "10:15 a.m. – 10:45 a.m." */
+/** "10:15 am – 10:45 am" */
 export function formatTimeRange(startsAt: Date, endsAt: Date): string {
   return `${formatTime(startsAt)} – ${formatTime(endsAt)}`;
 }
 
-/** "Mon, Dec 21 · 10:15 a.m. – 10:45 a.m." */
+/** "Mon, Dec 21 · 10:15 am – 10:45 am" */
 export function formatWhen(startsAt: Date, endsAt: Date): string {
   return `${shop(startsAt).toFormat("ccc, LLL d")} · ${formatTimeRange(startsAt, endsAt)}`;
 }
@@ -49,7 +49,7 @@ export const PERIOD_LABELS: Record<Period, string> = {
   evening: "Evening",
 };
 
-/** Before noon is morning, noon to 4:59 p.m. afternoon, 5 p.m. on evening. */
+/** Before noon is morning, noon to 4:59 pm afternoon, 5 pm on evening. */
 export function periodOf(instant: Date): Period {
   const { hour } = shop(instant);
   if (hour < 12) return "morning";

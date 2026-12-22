@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 22, 2026 (through step 4)
+Last updated: Dec 22, 2026 (through the home page)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 4 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits) are done. Steps 5 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 4 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits) are done, and so is the home page. Steps 5 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -45,8 +45,9 @@ flowchart LR
 src/
   db/            Schema, seed, the pooled connection, test guards
   booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
-  lib/           Rate limit, client address, Turnstile check, health, logging, shop details
+  lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
   app/
+    page.tsx     Home page, with shop-status.tsx and shopfront.tsx
     api/slots/   GET route: free start times for one day
     api/health/  Health check
     book/        The booking screens (one route) and the server action
@@ -101,13 +102,16 @@ Why it is built this way: D-30 (overlap constraint), D-32 (row lock), D-40 ("Any
 - `client-address.ts`: the client address as a keyed hash (D-46).
 - `turnstile.ts`: the server-side Cloudflare check (D-47).
 - `log-error.ts`: logs the error type and Postgres code only.
-- `shop.ts`: name, phone and address in one constant.
+- `shop.ts`: name, phone, address and opening hours. The seed reads the hours too (D-77).
+- `shop-hours.ts`: the hours list and the open or closed status, in Toronto time.
 
 ## Web (`src/app/`)
 
 The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 
-- **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key.
+- **`/`** (`page.tsx`): prerendered, with no database. `shop-status.tsx` alone renders per request (D-78).
+- **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
+- **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached.
 - **`submitBooking`** (`actions.ts`): the only server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.

@@ -15,18 +15,18 @@ import {
 // Toronto is UTC-5 in winter and UTC-4 in summer. In 2027, daylight saving
 // starts on Sunday March 14.
 describe("formatTime", () => {
-  it("shows shop time with a.m. and p.m.", () => {
-    expect(formatTime(new Date("2027-01-05T15:00:00Z"))).toBe("10:00 a.m.");
-    expect(formatTime(new Date("2027-01-05T14:15:00Z"))).toBe("9:15 a.m.");
-    expect(formatTime(new Date("2027-01-05T17:00:00Z"))).toBe("12:00 p.m.");
-    expect(formatTime(new Date("2027-01-05T17:30:00Z"))).toBe("12:30 p.m.");
-    expect(formatTime(new Date("2027-01-05T05:00:00Z"))).toBe("12:00 a.m.");
-    expect(formatTime(new Date("2027-01-05T23:45:00Z"))).toBe("6:45 p.m.");
+  it("shows shop time with am and pm", () => {
+    expect(formatTime(new Date("2027-01-05T15:00:00Z"))).toBe("10:00 am");
+    expect(formatTime(new Date("2027-01-05T14:15:00Z"))).toBe("9:15 am");
+    expect(formatTime(new Date("2027-01-05T17:00:00Z"))).toBe("12:00 pm");
+    expect(formatTime(new Date("2027-01-05T17:30:00Z"))).toBe("12:30 pm");
+    expect(formatTime(new Date("2027-01-05T05:00:00Z"))).toBe("12:00 am");
+    expect(formatTime(new Date("2027-01-05T23:45:00Z"))).toBe("6:45 pm");
   });
 
-  it("keeps 9 a.m. at 9 a.m. across daylight saving", () => {
-    expect(formatTime(new Date("2027-03-13T14:00:00Z"))).toBe("9:00 a.m."); // UTC-5
-    expect(formatTime(new Date("2027-03-14T13:00:00Z"))).toBe("9:00 a.m."); // UTC-4
+  it("keeps 9 am at 9 am across daylight saving", () => {
+    expect(formatTime(new Date("2027-03-13T14:00:00Z"))).toBe("9:00 am"); // UTC-5
+    expect(formatTime(new Date("2027-03-14T13:00:00Z"))).toBe("9:00 am"); // UTC-4
   });
 });
 
@@ -47,12 +47,12 @@ describe("formatDayHeading and formatWhen", () => {
   it("shows the day and the start and end", () => {
     const start = new Date("2026-12-21T15:15:00Z");
     const end = new Date("2026-12-21T15:45:00Z");
-    expect(formatWhen(start, end)).toBe("Mon, Dec 21 · 10:15 a.m. – 10:45 a.m.");
+    expect(formatWhen(start, end)).toBe("Mon, Dec 21 · 10:15 am – 10:45 am");
   });
 });
 
 describe("periodOf", () => {
-  it("splits at noon and 5 p.m. shop time", () => {
+  it("splits at noon and 5 pm shop time", () => {
     expect(periodOf(new Date("2027-01-05T16:45:00Z"))).toBe("morning"); // 11:45
     expect(periodOf(new Date("2027-01-05T17:00:00Z"))).toBe("afternoon"); // 12:00
     expect(periodOf(new Date("2027-01-05T21:45:00Z"))).toBe("afternoon"); // 16:45
@@ -68,8 +68,8 @@ describe("groupSlots", () => {
     );
     expect(groups.map((g) => g.period)).toEqual(["morning", "evening"]);
     expect(groups[0].times).toEqual([
-      { startsAt: "2027-01-05T14:00:00Z", start: "9:00 a.m.", end: "9:30 a.m." },
-      { startsAt: "2027-01-05T15:15:00Z", start: "10:15 a.m.", end: "10:45 a.m." },
+      { startsAt: "2027-01-05T14:00:00Z", start: "9:00 am", end: "9:30 am" },
+      { startsAt: "2027-01-05T15:15:00Z", start: "10:15 am", end: "10:45 am" },
     ]);
     expect(groups[1].label).toBe("Evening");
   });

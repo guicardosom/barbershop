@@ -7,3 +7,17 @@ export const SHOP = {
   phone: "(416) 555-0123",
   address: "[SHOP ADDRESS], Toronto, ON",
 } as const;
+
+/**
+ * The shop's usual week, in Toronto time. Weekday: 1 = Monday ... 7 = Sunday.
+ * The home page shows it, and the seed builds the barbers' working hours from it.
+ */
+export const OPENING_HOURS = [
+  {
+    label: "Tuesday to Friday",
+    days: [2, 3, 4, 5],
+    periods: [["09:00", "12:00"], ["13:00", "18:00"]],
+  },
+  { label: "Saturday", days: [6], periods: [["09:00", "12:00"], ["13:00", "16:00"]] },
+  { label: "Sunday and Monday", days: [7, 1], periods: [] },
+] as const;

@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { getDb } from "@/db";
 import { listActiveServices, listServiceBarbers } from "@/booking/queries";
 import { BookingFlow } from "./booking-flow";
+import { BookingSkeleton } from "./skeleton";
 import type { BarberOption } from "./types";
 
 export const metadata: Metadata = { title: "Book an appointment" };
 
 export default function BookPage() {
   return (
-    <Suspense fallback={<p className="px-4 py-6">Loading…</p>}>
+    <Suspense fallback={<BookingSkeleton />}>
       <Book />
     </Suspense>
   );

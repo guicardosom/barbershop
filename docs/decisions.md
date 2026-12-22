@@ -108,6 +108,9 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-63 | An unknown confirmation token returns status 200 | 4 | Active |
 | D-64 | The shop's name, phone and address live in one constant | 4 | Active |
 | D-65 | Light theme only in version 1 | 4 | Active |
+| D-76 | The home page is about booking and visiting | Before 5 | Active |
+| D-77 | Shop opening hours are a constant in code | Before 5 | Active |
+| D-78 | Open or closed is worked out on the server per request | Before 5 | Active |
 
 **Database changes, testing and delivery**
 
@@ -429,7 +432,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 4 · **Status:** Active
 
 ### D-57 Times are a grouped list
-- **Decision:** morning, afternoon and evening groups (evening from 5 p.m.), one full-width row per time.
+- **Decision:** morning, afternoon and evening groups (evening from 5 pm), one full-width row per time.
 - **Why:** readable at 360 px and at 200% zoom.
 - **Tradeoff:** a grid is faster on desktop.
 - **Step:** 4 · **Status:** Active
@@ -472,6 +475,24 @@ The choices favour a small demo that one person can build and run for free, whil
 ### D-65 Light theme only in version 1
 - **Tradeoff:** no dark mode.
 - **Step:** 4 · **Status:** Active
+
+### D-76 The home page is about booking and visiting
+- **Decision:** `/` has the Book button, open or closed, hours, address and phone. It lists no services or barbers. Times across the app are written "am" and "pm".
+- **Why:** the booking flow shows services and barbers one tap later.
+- **Tradeoff:** prices are not visible until the customer starts booking.
+- **Step:** Before 5 · **Status:** Active
+
+### D-77 Shop opening hours are a constant in code
+- **Decision:** `OPENING_HOURS` in `src/lib/shop.ts`. The home page shows it, and the seed builds every barber's working hours from it.
+- **Why:** simple, and the home page needs no database.
+- **Tradeoff:** editing barber hours (step 8) will not change the home page, and there are no holiday closures.
+- **Step:** Before 5 · **Status:** Active
+
+### D-78 Open or closed is worked out on the server per request
+- **Decision:** only the status is rendered per request, inside a Suspense boundary. The rest of the page is prerendered.
+- **Why:** the status is in Toronto time whatever the visitor's clock says.
+- **Tradeoff:** a tab left open shows the status from when it loaded.
+- **Step:** Before 5 · **Status:** Active
 
 ## Database changes, testing and delivery
 

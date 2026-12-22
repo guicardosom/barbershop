@@ -15,6 +15,7 @@ import {
   services,
   workingHours,
 } from "./schema.ts";
+import { OPENING_HOURS } from "../lib/shop.ts";
 
 // Fixed ids keep the seed idempotent. Readable on purpose: the third group
 // says what kind of row it is (1 service, 2 barber, 3 working hours).
@@ -56,19 +57,15 @@ const barberServiceRows = [
   { barberId: BARBERS.theo, serviceId: SERVICES.combo },
 ];
 
-// Shop-local times (America/Toronto). Weekday: 1 = Monday ... 7 = Sunday.
-// Tuesday to Saturday, with a lunch break between the two rows of each day.
-// Saturday closes early. Dana takes Wednesdays off.
+// Every barber works the shop's opening hours (src/lib/shop.ts), one row per
+// period, so lunch is the gap between two rows. Dana takes Wednesdays off.
 type Shift = { weekday: number; startTime: string; endTime: string };
 function week(skip: number[] = []): Shift[] {
-  const shifts: Shift[] = [];
-  for (const weekday of [2, 3, 4, 5, 6]) {
-    if (skip.includes(weekday)) continue;
-    const close = weekday === 6 ? "16:00" : "18:00";
-    shifts.push({ weekday, startTime: "09:00", endTime: "12:00" });
-    shifts.push({ weekday, startTime: "13:00", endTime: close });
-  }
-  return shifts;
+  return OPENING_HOURS.flatMap(({ days, periods }) =>
+    days.flatMap((weekday) =>
+      periods.map(([startTime, endTime]) => ({ weekday, startTime, endTime })),
+    ),
+  ).filter((shift) => !skip.includes(shift.weekday));
 }
 
 let hoursCounter = 0;

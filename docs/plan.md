@@ -159,6 +159,11 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 3. Turnstile, rate limits and error logging. Before a booking is attempted, the server action counts the attempt (5 per 10 minutes per client) and then checks the Turnstile token with Cloudflare, in that order, so a script cannot use up Cloudflare checks. Any answer other than "success" means no booking. Slot lookups are limited to 60 a minute per client. In production the server refuses every booking if the Turnstile secret (or site key) is one of Cloudflare's test keys. See `docs/decisions.md`, D-45 to D-47.
 4. End-to-end tests with Playwright: a full booking at 360 px, browser Back going one step, the dates and times with the browser in another time zone, every recovery and bot-check screen, and axe checks on the main screens and error states. They run against their own database and stub Cloudflare, so no test calls it (the build still downloads the Google fonts; see `docs/testing.md`).
 
+### Before step 5: home page (done)
+
+1. Replace the placeholder page with the shop's front door: a "Book an appointment" button, whether the shop is open, its hours, address and phone (`docs/design/00-home*.png`).
+2. Check it at 360 px and on a desktop, with axe in the end-to-end tests.
+
 ### Step 5: Emails, cancel and reschedule
 
 1. Verify a sending domain in Resend.
