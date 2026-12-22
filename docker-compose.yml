@@ -1,4 +1,9 @@
-# Local database for integration tests only. Never used by the app.
+# Local databases for testing and for looking at the app by hand. Never used in
+# production. This one container holds three databases:
+#   barbershop_test  the database tests (pnpm test:db)
+#   barbershop_e2e   the Playwright tests; a script drops and recreates it before each run
+#   barbershop_walk  for walking through the screens by hand; nothing resets it
+# See docs/testing.md.
 # Matches the Neon project's Postgres major version (18).
 # Data lives in memory (tmpfs) and is gone when the container stops.
 # See docs/testing.md.

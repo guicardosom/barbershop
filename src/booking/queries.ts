@@ -7,6 +7,7 @@ import {
   appointments,
   barberServices,
   barbers,
+  customers,
   services,
   timeOff,
   workingHours,
@@ -31,6 +32,23 @@ export async function getActiveService(db: Executor, serviceId: string) {
     .from(services)
     .where(and(eq(services.id, serviceId), eq(services.active, true)));
   return service;
+}
+
+/**
+ * Active services for the booking screen (F1), in the owner's order
+ * (sort_order, lowest first), then by name so the order is always stable.
+ */
+export async function listActiveServices(db: Executor) {
+  return db
+    .select({
+      id: services.id,
+      name: services.name,
+      durationMinutes: services.durationMinutes,
+      priceCents: services.priceCents,
+    })
+    .from(services)
+    .where(eq(services.active, true))
+    .orderBy(asc(services.sortOrder), asc(services.name));
 }
 
 const offersService = (serviceId: string) => sql`EXISTS (
@@ -61,6 +79,26 @@ export async function barberLoads(
     .groupBy(barbers.id, barbers.name)
     .orderBy(asc(barbers.name));
   return rows;
+}
+
+/** Active barbers who offer the service, by name, for the barber choice. */
+export async function listBarbersForService(db: Executor, serviceId: string) {
+  return db
+    .select({ id: barbers.id, name: barbers.name })
+    .from(barbers)
+    .where(and(eq(barbers.active, true), offersService(serviceId)))
+    .orderBy(asc(barbers.name));
+}
+
+/** Which active barbers offer which active service, for the barber step. By barber name. */
+export async function listServiceBarbers(db: Executor) {
+  return db
+    .select({ serviceId: barberServices.serviceId, barberId: barbers.id, name: barbers.name })
+    .from(barberServices)
+    .innerJoin(barbers, eq(barbers.id, barberServices.barberId))
+    .innerJoin(services, eq(services.id, barberServices.serviceId))
+    .where(and(eq(barbers.active, true), eq(services.active, true)))
+    .orderBy(asc(barbers.name));
 }
 
 export async function barberOffersService(db: Executor, barberId: string, serviceId: string) {
@@ -125,10 +163,15 @@ export async function findBySubmission(db: Executor, submissionId: string) {
     .select({
       id: appointments.id,
       barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      customerName: customers.name,
+      customerEmail: customers.email,
+      customerPhone: customers.phone,
     })
     .from(appointments)
+    .leftJoin(customers, eq(customers.id, appointments.customerId))
     .where(eq(appointments.submissionHash, submissionHash(submissionId)));
   return row;
 }

@@ -50,6 +50,8 @@ export const services = pgTable(
     name: text("name").notNull(),
     durationMinutes: integer("duration_minutes").notNull(),
     priceCents: integer("price_cents").notNull(),
+    // Order on the booking screen: lowest first, then by name.
+    sortOrder: integer("sort_order").notNull().default(0),
     active: boolean("active").notNull().default(true),
     ...timestamps(),
   },
@@ -192,5 +194,25 @@ export const appointments = pgTable(
     ),
     index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
     index("appointments_customer_idx").on(t.customerId),
+  ],
+);
+
+// Fixed-window counters for the rate limits (docs/plan.md, "Security and
+// privacy"). One row per scope, client and window. The client is only ever a
+// keyed hash of the address (src/lib/client-address.ts), never the address.
+// Rows older than a day are deleted by the code that writes them.
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    scope: text("scope").notNull(),
+    keyHash: text("key_hash").notNull(),
+    windowStart: instant("window_start").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.scope, t.keyHash, t.windowStart] }),
+    check("rate_limits_key_hash_format", sql`${t.keyHash} ~ '^[0-9a-f]{64}$'`),
+    check("rate_limits_count_positive", sql`${t.count} > 0`),
+    index("rate_limits_window_start_idx").on(t.windowStart),
   ],
 );

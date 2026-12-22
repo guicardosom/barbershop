@@ -197,6 +197,66 @@ If you add or change an environment variable after the first deploy, redeploy fo
 - **Production branch:** Project **Settings**, **Git**. It should be `master`.
 - **Deployment protection:** on the free plan, Vercel may protect preview URLs behind a login. That is expected. The production URL is public.
 
+## 6. Logs and private links
+
+The confirmation page lives at `/book/confirmed/<token>`, and the token is the customer's private key to their booking. **Vercel's request logs record URL paths**, so the token is in those logs for as long as Vercel keeps them, and anyone who can read the project's logs can open those bookings. Treat log access like database access: give it only to people who need it, and do not paste log lines into issues or chats.
+
+The app itself never logs a token, and `src/lib/log-error.ts` logs only an error's type and Postgres code. The confirmation page also sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, and loads no third-party scripts. An unknown token shows the generic not-found page with status **200**, not 404. That is deliberate: the page is streamed after its static shell, so the status cannot change once the lookup runs. The page is `noindex`, so search engines drop it. Step 5 adds the same private link to emails and the cancel and reschedule page, which has the same exposure.
+
+## 7. Bot check and rate limits
+
+The details step uses Cloudflare Turnstile, and the server counts attempts in the `rate_limits` table. Only **production** gets a real Turnstile widget. Your computer and Vercel **Preview** use Cloudflare's test keys.
+
+### Keys and what they are for
+
+| Name | Where | Production | Preview and your computer |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel, `.env.local` | The real site key | `1x00000000000000000000AA` |
+| `TURNSTILE_SECRET_KEY` | Vercel (**Sensitive** in Production), `.env.local` | The real secret key | `1x0000000000000000000000000000000AA` |
+| `RATE_LIMIT_SECRET` | Vercel (**Sensitive**), `.env.local` | A new random value | A different random value |
+
+- The test keys come from Cloudflare's documentation ("Testing" under Turnstile). The test site key makes a dummy token, and the test secret accepts only that token. They work on any hostname, so Preview URLs, which change with every branch and commit, need no widget settings. The secret `2x0000000000000000000000000000000AA` always fails, which is useful for trying the failure screens.
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is baked into the build, so **redeploy after changing it**.
+- `RATE_LIMIT_SECRET` needs at least 32 random bytes, base64url. Create it with the command in `.env.example`. Only the hashes of client addresses depend on it, so changing it just resets the counters. Do not reuse `MANAGE_TOKEN_SECRET`.
+- Without `RATE_LIMIT_SECRET` every booking and every slot lookup fails. Without the Turnstile keys the details step says the bot check is not set up.
+- In production the server **refuses every booking** if `TURNSTILE_SECRET_KEY` or the site key is one of Cloudflare's test keys. A mistake here stops bookings, it does not let bots in.
+
+### Create the production widget
+
+1. Sign in at https://dash.cloudflare.com and open **Turnstile**. Click **Add widget**.
+2. Name it `Kingsman Barbershop production`.
+3. Under **Hostnames**, add the production hostname only, for example `your-project.vercel.app`. Take it from Vercel under **Settings**, **Domains**.
+   - Cloudflare does not support wildcards: `*.vercel.app` is not accepted. A hostname you add also covers all of its subdomains.
+   - Write a bare hostname. Cloudflare rejects `https://`, ports and paths.
+   - Do not add `vercel.app` on its own. It belongs to every Vercel project, and Cloudflare's documentation does not say whether it accepts a shared platform domain.
+   - I could not confirm from the documentation whether Cloudflare accepts a `*.vercel.app` project hostname. If the dashboard rejects yours, the production site needs a custom domain, and that domain goes here.
+   - Do not add Preview hostnames or `localhost` to the production widget: it would only widen where the real keys work.
+4. Leave the widget mode on **Managed**. The code asks for an invisible widget unless Cloudflare needs the visitor to do something.
+5. Create it and copy the **site key** and the **secret key**. Treat the secret like a password.
+
+### Set the variables
+
+1. In Vercel, open **Settings**, **Environment Variables**. Add the three names from the table above, each twice with the matching environment ticked (Production or Preview). Never tick both for one value.
+2. Check that **Automatically expose System Environment Variables** is on, on the same page. The app reads `VERCEL_ENV` (to refuse test keys in production) and `VERCEL` (to trust Vercel's client address header). If it is off, the test-key check silently does nothing and every visitor shares one rate limit.
+3. Put the Preview values in `.env.local` too (`.env.example` shows them).
+4. Redeploy Production and Preview (**Deployments**, the three-dot menu, **Redeploy**).
+
+**GitHub needs nothing for this.** The deployed app reads its variables from Vercel. The end-to-end test in CI uses Cloudflare's public test keys, which are written in the workflow file and are not secrets (added in build step 4.6).
+
+### Check it
+
+1. On the Preview deployment, book an appointment. It should work with the test keys.
+2. On production, book an appointment. It should work with the real widget. If you see "Something went wrong on our side", the server refused the keys: look in Vercel's runtime logs for "the Turnstile keys are missing or wrong for this environment" and check that production has real keys, not the `1x` and `2x` test keys.
+3. Open `/api/health` on both.
+
+### How the rate limit finds the client
+
+The server reads the first value of the `x-forwarded-for` header, only when `VERCEL` is set. Vercel's documentation says it overwrites that header and does not forward outside values, to prevent spoofing, and says this about no other header. The address is never stored or logged: only an HMAC-SHA256 of it, keyed with `RATE_LIMIT_SECRET`, goes in the table, and rows older than a day are deleted. On your computer the header is ignored, so all local requests share one counter.
+
+### Releases that add migrations
+
+`0004_services_sort_order` and `0005_rate_limits` must be applied to production at release. The `release` job does it when you approve the `production` deployment, before the new code goes live. The pull request template (`.github/pull_request_template.md`) has a checklist for it.
+
 ## Troubleshooting
 
 - **`/api/health` returns 503:** the app cannot reach the database. Check that `DATABASE_URL` is set for the environment you are visiting, that it is the pooled string, and that it has no extra quotes or spaces. Then redeploy.

@@ -22,6 +22,7 @@ const EXPECTED: Record<string, string[]> = {
   barber_services: ["SELECT", "INSERT"],
   barbers: ["SELECT", "INSERT", "UPDATE"],
   customers: ["SELECT", "INSERT"],
+  rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   services: ["SELECT", "INSERT", "UPDATE"],
   time_off: ["SELECT"],
   working_hours: ["SELECT", "INSERT", "UPDATE"],

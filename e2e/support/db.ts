@@ -1,0 +1,100 @@
+// Direct database access for the tests, as the database owner. Used to reset
+// state between tests and to set up cases the screens cannot reach by
+// themselves (someone else taking a time, a barber leaving).
+import { execFileSync } from "node:child_process";
+import { Client } from "pg";
+import { clientKeyHash, getRateLimitSecret, NO_CLIENT_ADDRESS } from "../../src/lib/client-address";
+import { E2E_RATE_LIMIT_SECRET, e2eUrls } from "./env";
+
+// The seed's fixed ids (src/db/seed.ts).
+export const BARBER_IDS = {
+  marco: "00000000-0000-4000-8002-000000000001",
+  dana: "00000000-0000-4000-8002-000000000002",
+  theo: "00000000-0000-4000-8002-000000000003",
+} as const;
+export const HAIRCUT_ID = "00000000-0000-4000-8001-000000000001";
+
+export async function withOwner<T>(work: (client: Client) => Promise<T>): Promise<T> {
+  const client = new Client({ connectionString: e2eUrls().owner });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Back to the freshly seeded shop: no bookings, nobody counted, everything active. */
+export async function resetState() {
+  await withOwner(async (client) => {
+    await client.query("TRUNCATE appointments, customers, time_off, rate_limits");
+    await client.query("UPDATE barbers SET active = true");
+    await client.query("UPDATE services SET active = true");
+  });
+}
+
+export async function countAppointments(): Promise<number> {
+  return withOwner(async (client) => {
+    const { rows } = await client.query("SELECT count(*)::int AS n FROM appointments");
+    return rows[0].n as number;
+  });
+}
+
+/** Someone else's booking of a haircut with this barber at this time. */
+export async function bookElsewhere(barberId: string, startsAtIso: string, minutes = 30) {
+  await withOwner(async (client) => {
+    const customer = await client.query(
+      "INSERT INTO customers (name, email) VALUES ('Someone Else', 'else@example.com') RETURNING id",
+    );
+    await client.query(
+      `INSERT INTO appointments
+         (barber_id, service_id, customer_id, source, starts_at, ends_at, price_cents)
+       VALUES ($1, $2, $3, 'online', $4::timestamptz, $4::timestamptz + make_interval(mins => $5), 3500)`,
+      [barberId, HAIRCUT_ID, customer.rows[0].id, startsAtIso, minutes],
+    );
+  });
+}
+
+export async function deactivateBarber(barberId: string) {
+  await withOwner((client) => client.query("UPDATE barbers SET active = false WHERE id = $1", [barberId]));
+}
+
+export async function deactivateService(serviceId: string) {
+  await withOwner((client) => client.query("UPDATE services SET active = false WHERE id = $1", [serviceId]));
+}
+
+/**
+ * Uses up the booking limit for the one shared key the local server sees
+ * (no Vercel, so no client address), in this and the next window.
+ */
+export async function useUpBookingLimit() {
+  const key = clientKeyHash(
+    getRateLimitSecret({ RATE_LIMIT_SECRET: E2E_RATE_LIMIT_SECRET }),
+    "booking",
+    NO_CLIENT_ADDRESS,
+  );
+  const windowMs = 10 * 60 * 1000;
+  const start = Math.floor(Date.now() / windowMs) * windowMs;
+  await withOwner(async (client) => {
+    for (const windowStart of [start, start + windowMs]) {
+      await client.query(
+        `INSERT INTO rate_limits (scope, key_hash, window_start, count) VALUES ('booking', $1, $2, 5)
+         ON CONFLICT (scope, key_hash, window_start) DO UPDATE SET count = 5`,
+        [key, new Date(windowStart)],
+      );
+    }
+  });
+}
+
+/** Removes all of a barber's working hours, so none of their times is offered any more. */
+export async function removeWorkingHours(barberId: string) {
+  await withOwner((client) => client.query("DELETE FROM working_hours WHERE barber_id = $1", [barberId]));
+}
+
+/** The seed puts back every row it owns (it is safe to run again). */
+export function restoreSeed() {
+  execFileSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "src/db/seed.ts"], {
+    env: { ...process.env, DATABASE_URL: e2eUrls().app },
+    stdio: "pipe",
+  });
+}

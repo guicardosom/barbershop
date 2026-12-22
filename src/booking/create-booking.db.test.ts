@@ -183,6 +183,59 @@ describe("createBooking", () => {
       });
       expect(await countAppointments()).toBe(1);
       expect(await owner.$count(customers)).toBe(1);
+      expect(again).toMatchObject({ matchesRequest: true });
+      expect(first).toMatchObject({ repeated: false, matchesRequest: true });
+    });
+
+    describe("a repeat that asks for something else says so (matchesRequest false)", () => {
+      const sameThing = (submissionId: string, changes: Record<string, unknown> = {}) =>
+        request({ submissionId, ...changes });
+
+      async function repeatWith(changes: Record<string, unknown>) {
+        const submissionId = randomUUID();
+        const first = await createBooking(sameThing(submissionId), deps());
+        expect(first.ok).toBe(true);
+        const again = await createBooking(sameThing(submissionId, changes), deps());
+        if (!again.ok) throw new Error(again.reason);
+        expect(again.repeated).toBe(true);
+        expect(await countAppointments()).toBe(1); // never a second booking
+        return again.matchesRequest;
+      }
+
+      it("matches when only the case of the email differs", async () => {
+        expect(await repeatWith({ email: "SAM@Example.com" })).toBe(true);
+      });
+
+      it("matches an any-barber retry of a named-barber booking", async () => {
+        expect(await repeatWith({ barberId: "any" })).toBe(true);
+      });
+
+      it("does not match another time", async () => {
+        expect(await repeatWith({ startsAt: "2027-01-05T16:00:00Z" })).toBe(false);
+      });
+
+      it("does not match another barber", async () => {
+        expect(await repeatWith({ barberId: barberIds.ben })).toBe(false);
+      });
+
+      it.each([
+        ["email", { email: "other@example.com" }],
+        ["name", { name: "Alex Rivera" }],
+        ["phone", { phone: "416 555 0148" }],
+      ])("does not match another %s", async (_field, changes) => {
+        expect(await repeatWith(changes)).toBe(false);
+      });
+
+      it("does not match another service with the same length and start time", async () => {
+        const [other] = await owner
+          .insert(services)
+          .values({ name: "Skin fade", durationMinutes: 30, priceCents: 4000 })
+          .returning();
+        for (const barberId of Object.values(barberIds)) {
+          await owner.insert(barberServices).values({ barberId, serviceId: other.id });
+        }
+        expect(await repeatWith({ serviceId: other.id })).toBe(false);
+      });
     });
 
     it.each(["specific barber", "any barber"])(
