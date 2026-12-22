@@ -16,11 +16,6 @@ const row =
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      <div
-        aria-hidden="true"
-        className="h-3 border-b border-line bg-[repeating-linear-gradient(135deg,var(--color-pine-soft)_0_12px,var(--color-surface)_12px_24px)]"
-      />
-
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 lg:grid lg:max-w-[1132px] lg:grid-cols-[1fr_520px] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:py-12">
         <div className="flex flex-col gap-3 lg:gap-5">
           <p className="text-sm font-semibold leading-5 text-copper lg:text-base lg:leading-6">

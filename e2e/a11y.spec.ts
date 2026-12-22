@@ -49,7 +49,7 @@ test("home page at 360 x 640", async ({ page }) => {
 
   // The longest status there is stays on one line. The real one follows the clock.
   const height = await status.locator("p").evaluate((p) => {
-    p.innerHTML = "<strong>Closed</strong>, opens Wednesday at 9 a.m.";
+    p.innerHTML = "<strong>Closed</strong>, opens Wednesday at 9 am";
     return p.getBoundingClientRect().height;
   });
   expect(height, "status wraps").toBeLessThan(30);

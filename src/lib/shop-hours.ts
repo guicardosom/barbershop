@@ -5,13 +5,13 @@ import { SHOP_ZONE } from "../booking/config";
 import { OPENING_HOURS } from "./shop";
 
 /**
- * "09:00" as "9 a.m.", "12:30" as "12:30 p.m.". String work only: building a
+ * "09:00" as "9 am", "12:30" as "12:30 pm". String work only: building a
  * date for it would read the clock, which stops the page being prerendered.
  */
 function shortTime(time: string): string {
   const [hours, minutes] = time.split(":");
   const hour = Number(hours) % 12 || 12;
-  const half = Number(hours) < 12 ? "a.m." : "p.m.";
+  const half = Number(hours) < 12 ? "am" : "pm";
   return `${hour}${minutes === "00" ? "" : `:${minutes}`} ${half}`;
 }
 

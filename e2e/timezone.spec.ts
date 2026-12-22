@@ -8,7 +8,7 @@ test("dates and times are in shop time (Toronto), not the browser's zone", async
   expect(browserZone).toBe("Pacific/Auckland");
 
   // The first day shown is the first bookable day in Toronto: the day one hour
-  // from now. That is today, except after 11 p.m. there, when it is tomorrow.
+  // from now. That is today, except after 11 pm there, when it is tomorrow.
   // Take the day before and after the page loads, so a test that crosses the
   // boundary by a second still passes.
   const firstBookableDay = () =>
@@ -34,10 +34,10 @@ test("dates and times are in shop time (Toronto), not the browser's zone", async
   );
   expect(labels.length).toBeGreaterThan(0);
   for (const label of labels) {
-    const [, hour, period] = /^(\d+):\d\d (a\.m\.|p\.m\.)$/.exec(label)!;
+    const [, hour, period] = /^(\d+):\d\d (am|pm)$/.exec(label)!;
     const h = Number(hour);
-    // The shop is open 9 a.m. to 6 p.m. in Toronto. In Auckland these would be other hours.
-    const inside = period === "a.m." ? h >= 9 && h <= 11 : h === 12 || (h >= 1 && h <= 6);
+    // The shop is open 9 am to 6 pm in Toronto. In Auckland these would be other hours.
+    const inside = period === "am" ? h >= 9 && h <= 11 : h === 12 || (h >= 1 && h <= 6);
     expect(inside, `${label} is outside the shop's hours`).toBe(true);
   }
   await expect(heading(page)).toHaveText("Pick a day and time");

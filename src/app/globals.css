@@ -19,6 +19,7 @@
 
   /* Lines */
   --color-line: #e3d9cb; /* decorative dividers only */
+  --color-line-dark: #c9b89d; /* the header's lines, also decorative */
   --color-line-strong: #81756a; /* control borders: 4.5 on white, 4.2 on cream (needs 3) */
 
   /* Status (always paired with an icon and words) */

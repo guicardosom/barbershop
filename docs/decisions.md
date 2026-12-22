@@ -432,7 +432,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 4 · **Status:** Active
 
 ### D-57 Times are a grouped list
-- **Decision:** morning, afternoon and evening groups (evening from 5 p.m.), one full-width row per time.
+- **Decision:** morning, afternoon and evening groups (evening from 5 pm), one full-width row per time.
 - **Why:** readable at 360 px and at 200% zoom.
 - **Tradeoff:** a grid is faster on desktop.
 - **Step:** 4 · **Status:** Active
@@ -477,7 +477,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 4 · **Status:** Active
 
 ### D-76 The home page is about booking and visiting
-- **Decision:** `/` has the Book button, open or closed, hours, address and phone. It lists no services or barbers. Times are written "a.m." and "p.m.", like the booking screens.
+- **Decision:** `/` has the Book button, open or closed, hours, address and phone. It lists no services or barbers. Times across the app are written "am" and "pm".
 - **Why:** the booking flow shows services and barbers one tap later.
 - **Tradeoff:** prices are not visible until the customer starts booking.
 - **Step:** Before 5 · **Status:** Active

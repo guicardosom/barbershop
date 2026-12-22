@@ -176,7 +176,7 @@ describe("listSlots", () => {
     expect(result.slots[0].toISOString()).toBe("2027-01-05T13:00:00.000Z"); // 8:00
   });
 
-  it("keeps 9 a.m. on the day daylight saving starts", async () => {
+  it("keeps 9 am on the day daylight saving starts", async () => {
     // Sunday 2027-03-14: the clocks jump at 2:00, so UTC-4 applies from 3:00.
     for (const barberId of Object.values(barberIds)) {
       await owner.insert(workingHours).values({ barberId, weekday: 7, startTime: "09:00", endTime: "17:00" });

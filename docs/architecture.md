@@ -110,7 +110,7 @@ Why it is built this way: D-30 (overlap constraint), D-32 (row lock), D-40 ("Any
 The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 
 - **`/`** (`page.tsx`): prerendered, with no database. `shop-status.tsx` alone renders per request (D-78).
-- **Header** (`components/site-header.tsx`): a client component that lines the name up with the home page content on `/`.
+- **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
 - **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached.

@@ -9,7 +9,7 @@ test("home page shows the status and leads to booking", async ({ page }) => {
   ).toBeVisible();
   // The status follows the real clock, so any of its forms is right.
   await expect(page.getByRole("status")).toHaveText(
-    /^(Open now, until|Closed for lunch, back at|Closed, opens (today|Tuesday|Wednesday|Thursday|Friday|Saturday) at) \d{1,2} [ap]\.m\.$/,
+    /^(Open now, until|Closed for lunch, back at|Closed, opens (today|Tuesday|Wednesday|Thursday|Friday|Saturday) at) \d{1,2} [ap]m$/,
   );
   await expect(page.getByRole("link", { name: "Book an appointment" })).toHaveAttribute(
     "href",
