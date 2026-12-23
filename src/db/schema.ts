@@ -241,6 +241,11 @@ export const emails = pgTable(
     // The appointment time this email is about. If the booking has moved since,
     // the email is stale and is not sent.
     startsAt: instant("starts_at").notNull(),
+    // For a "rescheduled" email: the time and barber the booking moved from.
+    previousStartsAt: instant("previous_starts_at"),
+    previousBarberId: uuid("previous_barber_id").references(() => barbers.id, {
+      onDelete: "restrict",
+    }),
     status: emailStatus("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     // A sender holds the row until this time, so two cannot send it at once.

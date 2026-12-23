@@ -2,6 +2,8 @@
 // and the daily job cannot both send it. The address and text are read from the
 // appointment at send time. Nothing here logs.
 import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { shopDay } from "../booking/availability";
+import { CHANGE_CUTOFF_HOURS } from "../booking/config";
 import { manageToken } from "../booking/manage-token";
 import type { Db } from "../booking/queries";
 import { appointments, barbers, customers, emails, services } from "../db/schema";
@@ -98,7 +100,25 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
     claimed.kind === "cancelled"
       ? `${deps.baseUrl}/book`
       : `${deps.baseUrl}/book/manage/${manageToken(claimed.appointmentId, deps.secret)}`;
-  const content = renderEmail({ ...row, kind: claimed.kind, url });
+  // Only a "rescheduled" email says where the booking moved from.
+  let previous: { startsAt: Date; barberName: string } | undefined;
+  if (claimed.previousStartsAt && claimed.previousBarberId) {
+    const [barber] = await db
+      .select({ name: barbers.name })
+      .from(barbers)
+      .where(eq(barbers.id, claimed.previousBarberId));
+    if (barber) previous = { startsAt: claimed.previousStartsAt, barberName: barber.name };
+  }
+
+  const content = renderEmail({
+    ...row,
+    kind: claimed.kind,
+    url,
+    previous,
+    changesClosed: row.startsAt.getTime() - now.getTime() < CHANGE_CUTOFF_HOURS * 3_600_000,
+    // A reminder that is retried can go out on the day itself.
+    sameDay: shopDay(now).start.getTime() === shopDay(row.startsAt).start.getTime(),
+  });
   const outcome = await deps.send({ ...content, to: row.email, idempotencyKey: `email/${id}` });
 
   switch (outcome.kind) {

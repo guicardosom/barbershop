@@ -258,6 +258,8 @@ async function tryMove(
             appointmentId: found.id,
             kind: "rescheduled",
             startsAt: move.startsAt,
+            previousStartsAt: found.startsAt,
+            previousBarberId: found.barberId,
           });
           return { kind: "done", emailId };
         }),

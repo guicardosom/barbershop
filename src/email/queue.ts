@@ -10,7 +10,14 @@ export type EmailKind = (typeof emails.$inferSelect)["kind"];
 
 export async function queueEmail(
   tx: Db | Tx,
-  email: { appointmentId: string; kind: EmailKind; startsAt: Date },
+  email: {
+    appointmentId: string;
+    kind: EmailKind;
+    startsAt: Date;
+    /** For "rescheduled": where the booking moved from. */
+    previousStartsAt?: Date;
+    previousBarberId?: string;
+  },
 ): Promise<string> {
   const [row] = await tx.insert(emails).values(email).returning({ id: emails.id });
   return row.id;
@@ -40,6 +47,8 @@ export async function queueReminders(db: Db, now: Date): Promise<number> {
           appointmentId: appointments.id,
           kind: sql`'reminder'::email_kind`.as("kind"),
           startsAt: appointments.startsAt,
+          previousStartsAt: sql`NULL::timestamptz`.as("previous_starts_at"),
+          previousBarberId: sql`NULL::uuid`.as("previous_barber_id"),
           status: sql`'pending'::email_status`.as("status"),
           attempts: sql`0`.as("attempts"),
           claimedUntil: sql`NULL::timestamptz`.as("claimed_until"),
