@@ -48,7 +48,7 @@ src/
   email/         The email queue, rendering and sending
   lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
   app/
-    page.tsx     Home page, with shop-status.tsx and shopfront.tsx
+    page.tsx     Home page, with shop-status.tsx and barber-tools.tsx
     api/slots/   GET route: free start times for one day
     api/health/  Health check
     api/cron/emails/          The daily email job
