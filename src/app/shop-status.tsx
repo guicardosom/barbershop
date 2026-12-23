@@ -3,7 +3,7 @@ import { CheckCircleIcon, ClockIcon } from "@/components/ui/icons";
 import { shopStatus } from "@/lib/shop-hours";
 
 // The skeleton and the answer share this box, so nothing moves when it arrives.
-const box = "flex min-h-12 items-center gap-2 rounded-control border-2 px-2 py-1 lg:px-3";
+const box = "flex min-h-12 items-center gap-2 rounded-control border-2 px-2 py-1 md:px-3";
 
 export async function ShopStatus() {
   // Worked out on each request, never prerendered.
@@ -17,7 +17,7 @@ export async function ShopStatus() {
       className={`${box} ${open ? "border-pine bg-pine-soft" : "border-line-strong bg-sand"}`}
     >
       <Icon className="size-5 shrink-0" />
-      <p className="text-sm leading-[22px] lg:text-base lg:leading-6">
+      <p className="text-sm leading-[22px] md:text-base md:leading-6">
         <strong className="font-semibold">{lead}</strong>
         {rest}
       </p>

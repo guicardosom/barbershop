@@ -38,6 +38,8 @@ export function SummaryList({
 
 export type FrameProps = {
   step: number;
+  /** The names of the steps, if not the booking flow's. */
+  labels?: readonly string[];
   heading: string;
   /** Moves focus to the heading when the step appears, so screen readers start there. */
   focusHeading: boolean;
@@ -53,7 +55,16 @@ export type FrameProps = {
 };
 
 // From 768 px (md) the same layout sits in a centred white card, 640 px wide.
-export function StepFrame({ step, heading, focusHeading, onBack, notice, bar, children }: FrameProps) {
+export function StepFrame({
+  step,
+  labels = STEP_LABELS,
+  heading,
+  focusHeading,
+  onBack,
+  notice,
+  bar,
+  children,
+}: FrameProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusHeading) headingRef.current?.focus();
@@ -63,7 +74,7 @@ export function StepFrame({ step, heading, focusHeading, onBack, notice, bar, ch
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 md:my-10 md:max-w-160 md:flex-none md:rounded-3xl md:border md:border-line md:bg-surface md:p-10">
-      <Progress step={step} labels={STEP_LABELS} />
+      <Progress step={step} labels={labels} />
       <div className="mt-4 flex flex-1 flex-col gap-4">
         {onBack ? (
           <div>

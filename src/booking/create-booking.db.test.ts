@@ -15,6 +15,7 @@ import {
   barberServices,
   barbers,
   customers,
+  emails,
   services,
   timeOff,
   workingHours,
@@ -376,6 +377,7 @@ describe("createBooking", () => {
 
     it("but books the same slot exactly 1 hour and exactly 30 days ahead", async () => {
       for (const now of [new Date("2027-01-05T14:00:00Z"), new Date("2026-12-06T15:00:00Z")]) {
+        await owner.delete(emails);
         await owner.delete(appointments);
         const result = await createBooking(request(), deps({ now: () => now }));
         expect(result).toMatchObject({ ok: true });

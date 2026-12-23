@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 22, 2026 (through the home page)
+Last updated: Dec 22, 2026 (through step 5)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 4 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits) are done, and so is the home page. Steps 5 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Steps 6 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -45,15 +45,17 @@ flowchart LR
 src/
   db/            Schema, seed, the pooled connection, test guards
   booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
+  email/         The email queue, rendering and sending
   lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
   app/
-    page.tsx     Home page, with shop-status.tsx and shopfront.tsx
+    page.tsx     Home page, with shop-status.tsx and barber-tools.tsx
     api/slots/   GET route: free start times for one day
     api/health/  Health check
+    api/cron/emails/          The daily email job
     book/        The booking screens (one route) and the server action
     book/confirmed/[token]/   The private confirmation page
   components/    Header and small UI parts
-drizzle/         SQL migrations 0000 to 0005
+drizzle/         SQL migrations 0000 to 0007
 e2e/             Playwright tests and their support code
 docs/            Plan, deploy, testing, brand, this file, design images
 ```
@@ -62,8 +64,8 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 
 ## Data (`src/db/`)
 
-- `schema.ts`: eight tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
-- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005` is generated and carries a hand-added grant.
+- `schema.ts`: nine tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`, `emails`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
+- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005` and `0006` are generated and carry hand-added grants.
 - `index.ts`: a Drizzle client over one small `pg` pool, reused across hot reloads in development.
 - `seed.ts`: upserts the shop's reference data with fixed ids, so it can be run again.
 - `test-db.ts`, `test-db-guard.ts`, `db-target.ts`: keep tests on a local database and show which Neon host a migration would change.
@@ -77,6 +79,9 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 | `assign.ts` | Order in which barbers are tried for "Any barber" |
 | `slots.ts` | `listSlots`: free start times for one day. Read only |
 | `create-booking.ts` | `createBooking`: the booking transaction |
+| `change-booking.ts` | `cancelBooking` and `rescheduleBooking`, by manage token |
+| `managed-booking.ts` | What the manage page shows, and what can still be done |
+| `transaction.ts` | Deadlock retry and errors without personal data, for both of the above |
 | `queries.ts` | All reads, plus `lockBarber` (`SELECT ... FOR UPDATE`) |
 | `input.ts` | Zod schema for a booking request |
 | `manage-token.ts` | The manage token and the hashes stored in the database |
@@ -96,6 +101,24 @@ Why it is built this way: D-30 (overlap constraint), D-32 (row lock), D-40 ("Any
 5. Postgres errors are handled by code: `40P01` (deadlock) is retried up to three times, then counts as busy. `23P01` (overlap) counts as busy. A unique violation on the submission hash counts as a repeat.
 6. A database error leaves the function as a plain error with only the Postgres code, because Drizzle's own message would include the customer's name and email.
 
+### Cancel and reschedule
+
+Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and require it to be booked and at least 2 hours away. The request carries the start time and barber the page showed, so a stale page cannot change a booking that has since moved. The clock is read once the rows are held, and a move returns where it put the booking. Reschedule locks the new barber's row and then the appointment, checks the slot ignoring the booking itself, and updates the same row. Cancel locks only the appointment. Each marks the unsent emails skipped (a reminder for an unchanged time stays) and queues one for the change. A repeat of a finished change succeeds and queues nothing.
+
+## Email (`src/email/`)
+
+| File | Role |
+|------|------|
+| `queue.ts` | Adds rows to `emails`, skips stale ones, queues tomorrow's reminders |
+| `deliver.ts` | Claims a row, reads the appointment, sends, records the outcome |
+| `render.ts` | The four emails as HTML and text (D-80) |
+| `resend.ts` | The call to Resend, and which failures are worth retrying |
+| `config.ts` | Settings, and the base URL of links |
+| `send-queued.ts` | Sends one email right after a booking, inside `after()` |
+| `cron-auth.ts` | Lets only the scheduler run the daily job |
+
+An email's life (D-79): the change queues it in its own transaction, `after()` tries it once when the response has gone, and `/api/cron/emails` (scheduled in `vercel.json`) queues reminders and then sends everything still pending.
+
 ## Other code (`src/lib/`)
 
 - `rate-limit.ts`: fixed-window counters in `rate_limits`, one upsert per attempt (D-45).
@@ -113,9 +136,12 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
 - **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
-- **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached.
-- **`submitBooking`** (`actions.ts`): the only server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
-- **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63).
+- **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached. A manage token in the `x-manage-token` header lets that booking's own time count as free, for rescheduling.
+- **`/api/cron/emails`**: the daily job. Refuses without the scheduler's secret, and answers with counts only.
+- **`submitBooking`** (`actions.ts`): the booking's server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
+- **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
+- **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
+- **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end
@@ -126,6 +152,13 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 4. `guardBooking` counts the attempt, then checks the token with Cloudflare. A failure returns "too many attempts" or "bot check failed" and nothing is booked.
 5. `placeBooking` runs the booking transaction above and returns a result.
 6. On success the browser opens `/book/confirmed/<token>`. On a recoverable failure it shows the matching alert and keeps the details.
+
+## One change, end to end
+
+1. The customer opens the link from the email or the confirmation page, and `/book/manage/<token>` shows what can still be done.
+2. To move it, they pick a barber and a time. `/api/slots` gets the token in a header, so the booking's own time counts as free.
+3. `rescheduleAction` counts the attempt, then `rescheduleBooking` moves the appointment and queues the email in one transaction.
+4. The email is sent after the response. A time taken meanwhile returns to the list; a booking changed elsewhere asks for a reload.
 
 ## Known gaps and release steps
 
