@@ -18,6 +18,8 @@ export const TURNSTILE_DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 export const E2E_MANAGE_TOKEN_SECRET = Buffer.alloc(32, 0x4d).toString("base64url");
 export const E2E_RATE_LIMIT_SECRET = Buffer.alloc(32, 0x52).toString("base64url");
 
+export const E2E_CRON_SECRET = "e2e-only-cron-secret-not-a-secret";
+
 /**
  * The three connection strings, derived from TEST_DATABASE_URL (the local
  * throwaway Postgres in docker-compose.yml, or CI's service container). The

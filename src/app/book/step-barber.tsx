@@ -45,41 +45,64 @@ export function StepBarber({
       }
     >
       <p className="-mt-2 text-muted">Only barbers who offer this service are shown.</p>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="sr-only">Barber</legend>
-        <RadioCard
-          name="barber"
-          value="any"
-          checked={barberId === "any"}
-          onChange={() => onSelect("any")}
-        >
-          <span className="flex items-center gap-3">
-            <Avatar text="AB" />
-            <span>
-              <span className="block font-semibold">Any barber</span>
-              <span className="block text-muted">We pick whoever is free at your time</span>
-            </span>
-          </span>
-        </RadioCard>
-        {barbers.map((barber) => (
-          <RadioCard
-            key={barber.id}
-            name="barber"
-            value={barber.id}
-            checked={barberId === barber.id}
-            onChange={() => onSelect(barber.id)}
-          >
-            <span className="flex items-center gap-3">
-              <Avatar text={initials(barber.name)} />
-              <span className="font-semibold">{barber.name}</span>
-            </span>
-          </RadioCard>
-        ))}
-      </fieldset>
+      <BarberChoices barbers={barbers} barberId={barberId} onSelect={onSelect} />
       <div className="mt-auto pt-2">
         <Button onClick={onContinue}>Continue</Button>
       </div>
     </StepFrame>
+  );
+}
+
+/** "Any barber" and one card per barber. Also used when rescheduling. */
+export function BarberChoices({
+  barbers,
+  barberId,
+  currentId,
+  onSelect,
+}: {
+  barbers: BarberOption[];
+  barberId: string;
+  /** The barber of the booking being moved. */
+  currentId?: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="sr-only">Barber</legend>
+      <RadioCard
+        name="barber"
+        value="any"
+        checked={barberId === "any"}
+        onChange={() => onSelect("any")}
+      >
+        <span className="flex items-center gap-3">
+          <Avatar text="AB" />
+          <span>
+            <span className="block font-semibold">Any barber</span>
+            <span className="block text-muted">We pick whoever is free at your time</span>
+          </span>
+        </span>
+      </RadioCard>
+      {barbers.map((barber) => (
+        <RadioCard
+          key={barber.id}
+          name="barber"
+          value={barber.id}
+          checked={barberId === barber.id}
+          onChange={() => onSelect(barber.id)}
+        >
+          <span className="flex items-center gap-3">
+            <Avatar text={initials(barber.name)} />
+            <span>
+              <span className="block font-semibold">{barber.name}</span>
+              {barber.id === currentId ? (
+                <span className="block text-muted">Your current barber</span>
+              ) : null}
+            </span>
+          </span>
+        </RadioCard>
+      ))}
+    </fieldset>
   );
 }
 

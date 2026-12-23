@@ -13,17 +13,16 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    // The confirmation and manage links hold the customer's private token:
+    // never cached, never indexed, and no Referer sent to anything they link to.
+    const privatePage = [
+      { key: "Cache-Control", value: "no-store" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+    ];
     return [
-      {
-        // The confirmation link holds the customer's private token: never
-        // cached, never indexed, and no Referer sent to anything it links to.
-        source: "/book/confirmed/:token",
-        headers: [
-          { key: "Cache-Control", value: "no-store" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
+      { source: "/book/confirmed/:token", headers: privatePage },
+      { source: "/book/manage/:token", headers: privatePage },
     ];
   },
 };

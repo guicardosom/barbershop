@@ -27,7 +27,7 @@ export async function withOwner<T>(work: (client: Client) => Promise<T>): Promis
 /** Back to the freshly seeded shop: no bookings, nobody counted, everything active. */
 export async function resetState() {
   await withOwner(async (client) => {
-    await client.query("TRUNCATE appointments, customers, time_off, rate_limits");
+    await client.query("TRUNCATE emails, appointments, customers, time_off, rate_limits");
     await client.query("UPDATE barbers SET active = true");
     await client.query("UPDATE services SET active = true");
   });
@@ -97,4 +97,15 @@ export function restoreSeed() {
     env: { ...process.env, DATABASE_URL: e2eUrls().app },
     stdio: "pipe",
   });
+}
+
+/** Moves the only booking, to get near or past its time without waiting. */
+export async function moveOnlyBooking(minutesFromNow: number) {
+  await withOwner((client) =>
+    client.query(
+      `UPDATE appointments SET starts_at = now() + make_interval(mins => $1),
+         ends_at = now() + make_interval(mins => $1 + 30)`,
+      [minutesFromNow],
+    ),
+  );
 }

@@ -12,6 +12,8 @@ import type { Db } from "../booking/queries";
 export const LIMITS = {
   booking: { limit: 5, windowSeconds: 10 * 60 },
   slots: { limit: 60, windowSeconds: 60 },
+  /** Cancel and reschedule attempts from the manage page. */
+  manage: { limit: 10, windowSeconds: 10 * 60 },
 } as const;
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };

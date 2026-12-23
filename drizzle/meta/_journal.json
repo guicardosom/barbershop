@@ -43,6 +43,20 @@
       "when": 1797886811304,
       "tag": "0005_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797980620145,
+      "tag": "0006_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797984226252,
+      "tag": "0007_email_previous",
+      "breakpoints": true
     }
   ]
 }

@@ -9,3 +9,6 @@ export const MIN_LEAD = { hours: 1 } as const;
 
 /** ...and at most this far ahead, in shop-local calendar days. */
 export const MAX_AHEAD = { days: 30 } as const;
+
+/** Customers can cancel or reschedule online until this long before (D-05). */
+export const CHANGE_CUTOFF_HOURS = 2;

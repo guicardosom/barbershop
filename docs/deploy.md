@@ -257,6 +257,37 @@ The server reads the first value of the `x-forwarded-for` header, only when `VER
 
 `0004_services_sort_order` and `0005_rate_limits` must be applied to production at release. The `release` job does it when you approve the `production` deployment, before the new code goes live. The pull request template (`.github/pull_request_template.md`) has a checklist for it.
 
+## 8. Email and the daily job
+
+Emails go through Resend. Create an account at https://resend.com and an API key with sending access.
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `RESEND_API_KEY` | Vercel (**Sensitive**), `.env.local` | The API key |
+| `EMAIL_FROM` | Vercel, `.env.local` | `Kingsman Barbershop <onboarding@resend.dev>` until a domain is verified |
+| `CRON_SECRET` | Vercel (**Sensitive**), `.env.local` | At least 32 random characters, a different value per environment |
+
+- Without a verified domain, Resend delivers only to the address of your Resend account. To try an email, book with that address.
+- Without `RESEND_API_KEY` or `EMAIL_FROM`, bookings still work and their emails wait in the `emails` table.
+- Links in emails use the production domain in Production and the branch URL in Preview. Keep **Automatically expose System Environment Variables** on. `APP_URL` overrides them.
+- `vercel.json` runs `/api/cron/emails` once a day at 12:00 UTC, **on the production deployment only**. Vercel sends `CRON_SECRET` with it. A failed run is not repeated: the next day's run sends what is waiting.
+- To run it by hand on your computer, with `pnpm dev` running (PowerShell; the prompt keeps the secret out of your history):
+
+  ```powershell
+  $secret = Read-Host "CRON_SECRET from .env.local"
+  Invoke-RestMethod http://localhost:3000/api/cron/emails -Headers @{ Authorization = "Bearer $secret" }
+  Remove-Variable secret
+  ```
+
+  It sends every email waiting in the database your computer uses, including ones from Preview bookings, and marks them sent. Their links point at `APP_URL`, or at `localhost` without it, which only works on your computer. **If any Preview emails are waiting, set `APP_URL` in `.env.local` to that Preview's URL before starting `pnpm dev`.**
+
+### Adding a domain later
+
+1. In Resend, add a subdomain such as `mail.example.com` and create the DNS records it shows at your DNS provider.
+2. When it shows as verified, set `EMAIL_FROM` to an address on it and redeploy.
+
+Leave open and click tracking off (the default): tracking would rewrite the private link.
+
 ## Troubleshooting
 
 - **`/api/health` returns 503:** the app cannot reach the database. Check that `DATABASE_URL` is set for the environment you are visiting, that it is the pooled string, and that it has no extra quotes or spaces. Then redeploy.

@@ -27,7 +27,8 @@ type Props = {
   service: ServiceOption;
   /** A barber's id, or "any". */
   barberId: string;
-  barberLabel: string;
+  /** For the booking flow's summary line. Not needed when `bar` is given. */
+  barberLabel?: string;
   /** The shop-local date being shown, "2027-03-14". */
   date: string;
   onDate: (date: string) => void;
@@ -39,8 +40,14 @@ type Props = {
   /** Changes to refetch the times, for example after a "slot taken". */
   refreshKey: number;
   onContinue: () => void;
-  onChangeBarber: () => void;
-  priceText: string;
+  onChangeBarber?: () => void;
+  priceText?: string;
+  /** Used when rescheduling: its own step number and line above the heading. */
+  step?: number;
+  bar?: React.ReactNode;
+  requestHeaders?: Record<string, string>;
+  /** A start time to leave out of the list. */
+  hiddenStart?: string;
 };
 
 export function StepTime(props: Props) {
@@ -59,6 +66,10 @@ export function StepTime(props: Props) {
     onContinue,
     onChangeBarber,
     priceText,
+    step = 3,
+    bar,
+    requestHeaders,
+    hiddenStart,
   } = props;
 
   const now = new Date(serverNow);
@@ -72,7 +83,11 @@ export function StepTime(props: Props) {
   useEffect(() => {
     const controller = new AbortController();
     const query = new URLSearchParams({ serviceId: service.id, barberId, date });
-    fetch(`/api/slots?${query}`, { cache: "no-store", signal: controller.signal })
+    fetch(`/api/slots?${query}`, {
+      cache: "no-store",
+      headers: requestHeaders,
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (response.status === 429) {
           setResult({ key: requestKey, status: "error", tooMany: true });
@@ -93,7 +108,8 @@ export function StepTime(props: Props) {
   }, [requestKey, retry]);
 
   const current = result && result.key === requestKey ? result : null;
-  const slots = current?.status === "ready" ? current.slots : null;
+  const slots =
+    current?.status === "ready" ? current.slots.filter((slot) => slot !== hiddenStart) : null;
   const groups = slots ? groupSlots(slots, service.durationMinutes) : [];
   const chosen = startsAt && slots?.includes(startsAt) ? startsAt : null;
 
@@ -103,10 +119,12 @@ export function StepTime(props: Props) {
   return (
     <StepFrame
       {...frame}
-      step={3}
+      step={step}
       heading="Pick a day and time"
       bar={
-        <SummaryBar lead={service.name} rest={barberLabel} price={priceText} onChange={onChangeBarber} />
+        bar ?? (
+          <SummaryBar lead={service.name} rest={barberLabel} price={priceText} onChange={onChangeBarber} />
+        )
       }
     >
       <div>

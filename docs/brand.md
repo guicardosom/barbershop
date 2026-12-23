@@ -14,6 +14,6 @@ All three live in one place, `src/lib/shop.ts`.
 
 ## Design
 
-The screens are in `docs/design/`, named `NN-<screen>[-<state>][-desktop].png`: a two-digit prefix in flow order, kebab-case, mobile (360 px) unsuffixed, and `-desktop` for the 1280 px version. Errors are `06-error-<case>.png`. The home page is `00-home*.png`; the app writes times with "am" and "pm" (older screen images show "a.m." and "p.m."). Colours, fonts, radius and component styles are in `src/app/globals.css` (Tailwind `@theme`). Fonts are Fraunces (headings) and Inter (body) through `next/font`.
+The screens are in `docs/design/`, named `NN-<screen>[-<state>][-desktop].png`: a two-digit prefix in flow order, kebab-case, mobile (360 px) unsuffixed, and `-desktop` for the 1280 px version. Errors are `06-error-<case>.png`. Cancel and reschedule are `07-manage*` and `08-*`, and the emails `09-email*`. The home page is `00-home*.png`; the app writes times with "am" and "pm" (older screen images show "a.m." and "p.m."). Colours, fonts, radius and component styles are in `src/app/globals.css` (Tailwind `@theme`). Fonts are Fraunces (headings) and Inter (body) through `next/font`.
 
 The step 4 design choices that later steps must keep (one `/book` route, "Any barber" first, the week strip, the confirmation text) are recorded in `docs/decisions.md`, "Booking screens" (D-53 to D-65).

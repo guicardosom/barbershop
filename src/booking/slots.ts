@@ -32,13 +32,19 @@ export type SlotsDeps = {
   db: Db;
   /** Injected so tests control the booking window. */
   now: () => Date;
+  /**
+   * The booking being rescheduled: it does not block its own new time, and it
+   * keeps its booked length even if the service's length has changed since.
+   */
+  moving?: { appointmentId: string; serviceId: string; durationMinutes: number };
 };
 
 export async function listSlots(raw: unknown, deps: SlotsDeps): Promise<SlotsResult> {
   const parsed = slotsQuery.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
   const { serviceId, barberId, date } = parsed.data;
-  const { db } = deps;
+  const { db, moving } = deps;
+  if (moving && moving.serviceId !== serviceId) return { ok: false, reason: "invalid_input" };
 
   const service = await getActiveService(db, serviceId);
   if (!service) return { ok: false, reason: "unknown_service" };
@@ -62,13 +68,13 @@ export async function listSlots(raw: unknown, deps: SlotsDeps): Promise<SlotsRes
   // The pool runs these at the same time: one barber's day is three small reads.
   const perBarber = await Promise.all(
     barberIds.map(async (id) => {
-      const busy = await barberDay(db, id, day);
+      const busy = await barberDay(db, id, day, moving?.appointmentId);
       return freeSlots({
         date,
         hours: busy.hours,
         timeOff: busy.timeOff,
         appointments: busy.appointments,
-        durationMinutes: service.durationMinutes,
+        durationMinutes: moving?.durationMinutes ?? service.durationMinutes,
         now,
       });
     }),
