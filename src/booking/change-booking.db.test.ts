@@ -7,6 +7,7 @@ import { appointments, barberServices, barbers, emails, services, workingHours }
 import { createAppLoginDb, createTestDb, resetAndMigrate, truncateAll } from "../db/test-db";
 import { cancelBooking, rescheduleBooking, type ChangeDeps } from "./change-booking";
 import { createBooking } from "./create-booking";
+import { getManagedBooking } from "./managed-booking";
 import { listSlots } from "./slots";
 
 const { pool, db: owner } = createTestDb();
@@ -90,7 +91,13 @@ describe("rescheduleBooking", () => {
     });
     expect(await emailRows()).toMatchObject([
       { kind: "confirmation", status: "skipped" },
-      { kind: "rescheduled", status: "pending", startsAt: new Date(AT_11) },
+      {
+        kind: "rescheduled",
+        status: "pending",
+        startsAt: new Date(AT_11),
+        previousStartsAt: new Date(AT_10),
+        previousBarberId: ana,
+      },
     ]);
     expect(d.queued).toHaveLength(1);
 
@@ -209,5 +216,29 @@ describe("cancelBooking", () => {
   it("knows nothing about an unknown or badly formed token", async () => {
     expect(await cancelBooking(cancel("A".repeat(43)), deps())).toEqual({ ok: false, reason: "not_found" });
     expect(await cancelBooking(cancel("short"), deps())).toEqual({ ok: false, reason: "invalid_input" });
+  });
+});
+
+describe("getManagedBooking", () => {
+  const state = async (token: string, now = NOW) => (await getManagedBooking(app.db, token, now))?.state;
+
+  it("says what can still be done, up to the cut-off and after it", async () => {
+    const { manageToken } = await book();
+    expect(await state(manageToken, new Date("2027-01-05T13:00:00Z"))).toBe("open");
+    expect(await state(manageToken, new Date("2027-01-05T13:00:01Z"))).toBe("closed");
+    expect(await state(manageToken, new Date(AT_10))).toBe("past");
+  });
+
+  it("allows only cancelling once the service is gone, and reports a cancel", async () => {
+    const { manageToken } = await book();
+    await owner.update(services).set({ active: false });
+    expect(await state(manageToken)).toBe("cancel_only");
+    await cancelBooking({ token: manageToken, currentStartsAt: AT_10 }, deps());
+    expect(await state(manageToken)).toBe("cancelled");
+  });
+
+  it("finds nothing for another token", async () => {
+    await book();
+    expect(await getManagedBooking(app.db, "a".repeat(43), NOW)).toBeUndefined();
   });
 });

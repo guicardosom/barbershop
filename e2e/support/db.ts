@@ -98,3 +98,14 @@ export function restoreSeed() {
     stdio: "pipe",
   });
 }
+
+/** Moves the only booking, to get near or past its time without waiting. */
+export async function moveOnlyBooking(minutesFromNow: number) {
+  await withOwner((client) =>
+    client.query(
+      `UPDATE appointments SET starts_at = now() + make_interval(mins => $1),
+         ends_at = now() + make_interval(mins => $1 + 30)`,
+      [minutesFromNow],
+    ),
+  );
+}
