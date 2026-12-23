@@ -4,7 +4,6 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { getDb } from "@/db";
 import { cancelBooking, rescheduleBooking, type ChangeDeps } from "@/booking/change-booking";
-import { getManagedBooking, type ManagedBooking } from "@/booking/managed-booking";
 import { sendQueued } from "@/email/send-queued";
 import { clientAddress, clientKeyHash, getRateLimitSecret } from "@/lib/client-address";
 import { logError } from "@/lib/log-error";
@@ -20,7 +19,9 @@ type Refused =
   | { ok: false; reason: "changed" | "too_late" | "slot_taken" | "time_not_offered" | "error" };
 
 export type CancelOutcome = { ok: true } | Refused;
-export type RescheduleOutcome = { ok: true; booking: ManagedBooking } | Refused;
+export type RescheduleOutcome =
+  | { ok: true; moved: { barberId: string; barberName: string; startsAt: string; endsAt: string } }
+  | Refused;
 
 async function limit(): Promise<Refused | null> {
   const keyHash = clientKeyHash(getRateLimitSecret(), "manage", clientAddress(await headers()));
@@ -68,13 +69,13 @@ export async function rescheduleAction(input: unknown): Promise<RescheduleOutcom
   try {
     const limited = await limit();
     if (limited) return limited;
-    const deps = changeDeps();
-    const result = await rescheduleBooking(input, deps);
+    const result = await rescheduleBooking(input, changeDeps());
     if (!result.ok) return refused(result.reason);
-    // The token passed the check above, so it is a string.
-    const { token } = input as { token: string };
-    const booking = await getManagedBooking(deps.db, token, deps.now());
-    return booking ? { ok: true, booking } : { ok: false, reason: "changed" };
+    const { startsAt, endsAt, ...moved } = result.moved;
+    return {
+      ok: true,
+      moved: { ...moved, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+    };
   } catch (error) {
     logError("rescheduleAction", error);
     return { ok: false, reason: "error" };

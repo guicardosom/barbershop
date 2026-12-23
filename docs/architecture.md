@@ -55,7 +55,7 @@ src/
     book/        The booking screens (one route) and the server action
     book/confirmed/[token]/   The private confirmation page
   components/    Header and small UI parts
-drizzle/         SQL migrations 0000 to 0006
+drizzle/         SQL migrations 0000 to 0007
 e2e/             Playwright tests and their support code
 docs/            Plan, deploy, testing, brand, this file, design images
 ```
@@ -103,7 +103,7 @@ Why it is built this way: D-30 (overlap constraint), D-32 (row lock), D-40 ("Any
 
 ### Cancel and reschedule
 
-Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and require it to be booked and at least 2 hours away. The request carries the start time the page showed, so a stale page cannot change a booking that has since moved. Reschedule locks the new barber's row and then the appointment, checks the slot ignoring the booking itself, and updates the same row. Cancel locks only the appointment. Each marks the unsent emails skipped and queues one for the change. A repeat of a finished change succeeds and queues nothing.
+Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and require it to be booked and at least 2 hours away. The request carries the start time and barber the page showed, so a stale page cannot change a booking that has since moved. The clock is read once the rows are held, and a move returns where it put the booking. Reschedule locks the new barber's row and then the appointment, checks the slot ignoring the booking itself, and updates the same row. Cancel locks only the appointment. Each marks the unsent emails skipped (a reminder for an unchanged time stays) and queues one for the change. A repeat of a finished change succeeds and queues nothing.
 
 ## Email (`src/email/`)
 

@@ -74,7 +74,11 @@ export function BookingDetails({
         value={formatDayHeadingAt(startsAt)}
         note={`${formatTimeRange(startsAt, new Date(booking.endsAt))} (Toronto time)`}
       />
-      <Row label="Price" value={formatPrice(booking.priceCents)} note="Pay in the shop" />
+      <Row
+        label="Price"
+        value={formatPrice(booking.priceCents)}
+        note={status === "Cancelled" ? undefined : "Pay in the shop"}
+      />
       {booking.customerName ? <Row label="Booked for" value={booking.customerName} /> : null}
     </dl>
   );

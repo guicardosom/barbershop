@@ -52,8 +52,11 @@ async function book(page: Page) {
   // Far enough ahead that online changes are still open.
   await toDetails(page, { barber: "Marco", timeIndex: 5 });
   await fillDetails(page);
+  const from = sent().length;
   await bookButton(page).click();
   await expect(heading(page)).toHaveText("You're booked");
+  // It is sent after the response, and would be skipped if the booking moved first.
+  await emailAfter(from, /^Your booking is confirmed/);
   await moveOnlyBooking(3 * 24 * 60);
   const token = new URL(page.url()).pathname.split("/").pop()!;
   return `/book/manage/${token}`;
@@ -116,6 +119,10 @@ test("reschedule, then cancel, from the emailed link", async ({ page }) => {
   await page.reload();
   await expect(heading(page)).toHaveText("This booking was cancelled");
   await check(page);
+
+  // The saved confirmation page leads there too.
+  await page.goto(page.url().replace("/book/manage/", "/book/confirmed/"));
+  await expect(heading(page)).toHaveText("This booking was cancelled");
 });
 
 test("a time taken meanwhile, and a booking that changed in another tab", async ({ page, context }) => {
@@ -127,6 +134,9 @@ test("a time taken meanwhile, and a booking that changed in another tab", async 
   await expect(heading(page)).toHaveText("Pick a day and time");
   await expect(alertWithText(page, "That time was just taken")).toBeVisible();
   await check(page);
+  // Back does not return to confirming the time that was refused.
+  await page.goBack();
+  await expect(heading(page)).toHaveText("Pick a day and time");
 
   await pickTime(page, 2);
   await page.getByRole("button", { name: "Continue" }).click();

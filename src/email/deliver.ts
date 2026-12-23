@@ -33,7 +33,8 @@ export type Delivery =
   | "skipped"
   /** Someone else holds it, or it is already dealt with. */
   | "not_claimed"
-  | "quota";
+  /** Nothing can be sent for now (quota or API key). */
+  | "blocked";
 
 export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Delivery> {
   const { db } = deps;
@@ -110,25 +111,41 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
     if (barber) previous = { startsAt: claimed.previousStartsAt, barberName: barber.name };
   }
 
+  const sameDay = shopDay(now).start.getTime() === shopDay(row.startsAt).start.getTime();
   const content = renderEmail({
     ...row,
     kind: claimed.kind,
     url,
     previous,
-    changesClosed: row.startsAt.getTime() - now.getTime() < CHANGE_CUTOFF_HOURS * 3_600_000,
-    // A reminder that is retried can go out on the day itself.
-    sameDay: shopDay(now).start.getTime() === shopDay(row.startsAt).start.getTime(),
+    // From when it was queued, not now: a retry under the same idempotency key
+    // must be the same email.
+    changesClosed:
+      row.startsAt.getTime() - claimed.createdAt.getTime() < CHANGE_CUTOFF_HOURS * 3_600_000,
+    sameDay,
   });
-  const outcome = await deps.send({ ...content, to: row.email, idempotencyKey: `email/${id}` });
+  // A reminder retried on the day says "today", so it is a different email and
+  // needs its own key.
+  const idempotencyKey = sameDay && claimed.kind === "reminder" ? `email/${id}/today` : `email/${id}`;
+  const outcome = await deps.send({ ...content, to: row.email, idempotencyKey });
 
   switch (outcome.kind) {
     case "sent":
-      await finish({ status: "sent", sentAt: deps.now(), lastError: null });
+      // A change made while it was being sent has skipped it: that stays, and
+      // `sentAt` records that it went out all the same.
+      await db
+        .update(emails)
+        .set({
+          status: sql`CASE WHEN ${emails.status} = 'pending' THEN 'sent'::email_status ELSE ${emails.status} END`,
+          claimedUntil: null,
+          sentAt: deps.now(),
+          lastError: null,
+        })
+        .where(eq(emails.id, id));
       return "sent";
-    case "quota":
+    case "blocked":
       // Not this email's fault, so the attempt is not counted.
       await release({ attempts: claimed.attempts - 1, lastError: outcome.code });
-      return "quota";
+      return "blocked";
     case "retry":
       if (claimed.attempts < MAX_ATTEMPTS) {
         await release({ lastError: outcome.code });
@@ -144,7 +161,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
 
 export type DeliverySummary = Record<Delivery, number>;
 
-/** Sends every queued email, oldest first, one at a time. Stops at the quota. */
+/** Sends every queued email, oldest first, one at a time. Stops when blocked. */
 export async function deliverPending(deps: DeliverDeps): Promise<DeliverySummary> {
   const summary: DeliverySummary = {
     sent: 0,
@@ -152,7 +169,7 @@ export async function deliverPending(deps: DeliverDeps): Promise<DeliverySummary
     failed: 0,
     skipped: 0,
     not_claimed: 0,
-    quota: 0,
+    blocked: 0,
   };
   const queued = await deps.db
     .select({ id: emails.id })
@@ -163,7 +180,7 @@ export async function deliverPending(deps: DeliverDeps): Promise<DeliverySummary
   for (const { id } of queued) {
     const result = await deliverEmail(id, deps);
     summary[result]++;
-    if (result === "quota") break;
+    if (result === "blocked") break;
   }
   return summary;
 }

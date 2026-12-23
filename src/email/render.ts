@@ -96,7 +96,7 @@ export function renderEmail(details: EmailDetails): EmailContent {
     ["Barber", details.barberName],
     ["Date", formatDayHeadingAt(startsAt)],
     ["Time", `${formatTimeRange(startsAt, endsAt)} (Toronto time)`],
-    ["Price", `${formatPrice(details.priceCents)}. Pay in the shop.`],
+    ["Price", `${formatPrice(details.priceCents)}${cancelled ? "" : ". Pay in the shop."}`],
     ["Address", SHOP.address],
   ];
   const moved = previous

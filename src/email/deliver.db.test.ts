@@ -125,11 +125,31 @@ describe("the email queue", () => {
   it("stops at the quota without using up an attempt", async () => {
     const first = await book();
     const second = await book("2027-01-05T16:00:00Z");
-    const d = deps({ kind: "quota", code: "429 daily_quota_exceeded" });
-    expect(await deliverPending(d)).toMatchObject({ quota: 1 });
+    const d = deps({ kind: "blocked", code: "429 daily_quota_exceeded" });
+    expect(await deliverPending(d)).toMatchObject({ blocked: 1 });
     expect(d.sent).toHaveLength(1);
     expect(await row(first.emailId)).toMatchObject({ status: "pending", attempts: 0 });
     expect(await row(second.emailId)).toMatchObject({ status: "pending", attempts: 0 });
+  });
+
+  it("leaves an email skipped when a change lands while it is being sent", async () => {
+    const { emailId } = await book();
+    const d = deps();
+    d.send = async () => {
+      await owner.update(emails).set({ status: "skipped" }).where(eq(emails.id, emailId));
+      return { kind: "sent" };
+    };
+    expect(await deliverEmail(emailId, d)).toBe("sent");
+    expect(await row(emailId)).toMatchObject({ status: "skipped", sentAt: NOW });
+  });
+
+  it("sends the same email again on a retry, though the cut-off has passed", async () => {
+    const { emailId } = await book();
+    const first = deps({ kind: "retry", code: "network" });
+    await deliverEmail(emailId, first);
+    const later = deps({ kind: "sent" }, new Date("2027-01-05T14:00:00Z"));
+    await deliverEmail(emailId, later);
+    expect(later.sent[0]).toEqual(first.sent[0]);
   });
 
   it("does not send about an appointment that has started", async () => {

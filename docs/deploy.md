@@ -279,7 +279,7 @@ Emails go through Resend. Create an account at https://resend.com and an API key
   Remove-Variable secret
   ```
 
-  It sends every email waiting in the database your computer uses, including ones from Preview bookings.
+  It sends every email waiting in the database your computer uses, including ones from Preview bookings, and marks them sent. Their links point at `APP_URL`, or at `localhost` without it, which only works on your computer. **If any Preview emails are waiting, set `APP_URL` in `.env.local` to that Preview's URL before starting `pnpm dev`.**
 
 ### Adding a domain later
 

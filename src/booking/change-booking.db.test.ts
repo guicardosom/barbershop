@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appointments, barberServices, barbers, emails, services, workingHours } from "../db/schema";
 import { createAppLoginDb, createTestDb, resetAndMigrate, truncateAll } from "../db/test-db";
 import { cancelBooking, rescheduleBooking, type ChangeDeps } from "./change-booking";
+import { queueReminders } from "../email/queue";
 import { createBooking } from "./create-booking";
 import { getManagedBooking } from "./managed-booking";
 import { listSlots } from "./slots";
@@ -65,7 +66,7 @@ function deps(now = NOW) {
 }
 
 function move(token: string, overrides: Record<string, unknown> = {}) {
-  return { token, currentStartsAt: AT_10, barberId: ana, startsAt: AT_11, ...overrides };
+  return { token, currentStartsAt: AT_10, currentBarberId: ana, barberId: ana, startsAt: AT_11, ...overrides };
 }
 
 async function appointment(id: string) {
@@ -81,7 +82,7 @@ describe("rescheduleBooking", () => {
   it("moves the same appointment and queues one email", async () => {
     const booking = await book();
     const d = deps();
-    expect(await rescheduleBooking(move(booking.manageToken, { barberId: ben }), d)).toEqual({ ok: true });
+    expect(await rescheduleBooking(move(booking.manageToken, { barberId: ben }), d)).toMatchObject({ ok: true });
     expect(await appointment(booking.appointmentId)).toMatchObject({
       barberId: ben,
       startsAt: new Date(AT_11),
@@ -102,7 +103,10 @@ describe("rescheduleBooking", () => {
     expect(d.queued).toHaveLength(1);
 
     // The same request again changes nothing and queues nothing.
-    expect(await rescheduleBooking(move(booking.manageToken, { barberId: ben }), d)).toEqual({ ok: true });
+    expect(await rescheduleBooking(move(booking.manageToken, { barberId: ben }), d)).toMatchObject({
+      ok: true,
+      moved: { barberId: ben, barberName: "Ben", startsAt: new Date(AT_11) },
+    });
     expect(d.queued).toHaveLength(1);
   });
 
@@ -110,7 +114,7 @@ describe("rescheduleBooking", () => {
     const booking = await book();
     await owner.update(services).set({ durationMinutes: 60, priceCents: 9900 });
     const result = await rescheduleBooking(move(booking.manageToken, { startsAt: AT_10_15 }), deps());
-    expect(result).toEqual({ ok: true });
+    expect(result).toMatchObject({ ok: true });
     expect(await appointment(booking.appointmentId)).toMatchObject({
       endsAt: new Date("2027-01-05T15:45:00Z"),
       priceCents: 3500,
@@ -143,8 +147,9 @@ describe("rescheduleBooking", () => {
   it("gives any barber the free one", async () => {
     const booking = await book();
     await book(AT_11, ana);
-    expect(await rescheduleBooking(move(booking.manageToken, { barberId: "any" }), deps())).toEqual({
+    expect(await rescheduleBooking(move(booking.manageToken, { barberId: "any" }), deps())).toMatchObject({
       ok: true,
+      moved: { barberName: "Ben" },
     });
     expect((await appointment(booking.appointmentId)).barberId).toBe(ben);
   });
@@ -154,7 +159,7 @@ describe("rescheduleBooking", () => {
     const second = await book(AT_10_15, ben);
     const results = await Promise.all([
       rescheduleBooking(move(first.manageToken), deps()),
-      rescheduleBooking(move(second.manageToken, { currentStartsAt: AT_10_15 }), deps()),
+      rescheduleBooking(move(second.manageToken, { currentStartsAt: AT_10_15, currentBarberId: ben }), deps()),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.find((r) => !r.ok)).toMatchObject({ reason: "slot_taken" });
@@ -164,7 +169,10 @@ describe("rescheduleBooking", () => {
     const booking = await book();
     const stale = move(booking.manageToken, { currentStartsAt: AT_10_15 });
     expect(await rescheduleBooking(stale, deps())).toEqual({ ok: false, reason: "changed" });
-    await cancelBooking({ token: booking.manageToken, currentStartsAt: AT_10 }, deps());
+    await cancelBooking(
+      { token: booking.manageToken, currentStartsAt: AT_10, currentBarberId: ana },
+      deps(),
+    );
     expect(await rescheduleBooking(move(booking.manageToken), deps())).toEqual({
       ok: false,
       reason: "cancelled",
@@ -182,7 +190,7 @@ describe("rescheduleBooking", () => {
 });
 
 describe("cancelBooking", () => {
-  const cancel = (token: string) => ({ token, currentStartsAt: AT_10 });
+  const cancel = (token: string) => ({ token, currentStartsAt: AT_10, currentBarberId: ana });
 
   it("cancels, frees the slot and queues one email", async () => {
     const booking = await book();
@@ -233,12 +241,57 @@ describe("getManagedBooking", () => {
     const { manageToken } = await book();
     await owner.update(services).set({ active: false });
     expect(await state(manageToken)).toBe("cancel_only");
-    await cancelBooking({ token: manageToken, currentStartsAt: AT_10 }, deps());
+    await cancelBooking({ token: manageToken, currentStartsAt: AT_10, currentBarberId: ana }, deps());
     expect(await state(manageToken)).toBe("cancelled");
   });
 
   it("finds nothing for another token", async () => {
     await book();
     expect(await getManagedBooking(app.db, "a".repeat(43), NOW)).toBeUndefined();
+  });
+});
+
+describe("a change that is too old or too late by the time it runs", () => {
+  it("sees that the barber changed, though the time did not", async () => {
+    const booking = await book();
+    await rescheduleBooking(move(booking.manageToken, { barberId: ben, startsAt: AT_10 }), deps());
+    const stale = { token: booking.manageToken, currentStartsAt: AT_10, currentBarberId: ana };
+    const changed = { ok: false, reason: "changed" };
+    expect(await cancelBooking(stale, deps())).toEqual(changed);
+    expect(await rescheduleBooking(move(booking.manageToken), deps())).toEqual(changed);
+  });
+
+  it("reads the clock again once the rows are locked", async () => {
+    const booking = await book();
+    // Just in time when the request starts, a second late when the lock is held.
+    let reads = 0;
+    const clock = () => new Date(reads++ === 0 ? "2027-01-05T12:59:59Z" : "2027-01-05T13:00:01Z");
+    const result = await rescheduleBooking(move(booking.manageToken), { db: app.db, now: clock });
+    expect(result).toEqual({ ok: false, reason: "too_late" });
+    expect(await appointment(booking.appointmentId)).toMatchObject({ startsAt: new Date(AT_10) });
+  });
+});
+
+describe("reminders and a moved booking", () => {
+  // The day before the booking.
+  const morning = new Date("2027-01-04T12:00:00Z");
+  const reminder = async () => (await emailRows()).find((e) => e.kind === "reminder")!;
+
+  it("keeps the reminder when only the barber changes", async () => {
+    const booking = await book();
+    await queueReminders(app.db, morning);
+    await rescheduleBooking(move(booking.manageToken, { barberId: ben, startsAt: AT_10 }), deps());
+    expect((await reminder()).status).toBe("pending");
+  });
+
+  it("queues a skipped reminder again when the booking moves back", async () => {
+    const booking = await book();
+    await queueReminders(app.db, morning);
+    await rescheduleBooking(move(booking.manageToken), deps());
+    expect((await reminder()).status).toBe("skipped");
+    await rescheduleBooking(move(booking.manageToken, { currentStartsAt: AT_11, startsAt: AT_10 }), deps());
+    await queueReminders(app.db, morning);
+    const rows = (await emailRows()).filter((e) => e.kind === "reminder" && e.startsAt.getTime() === Date.parse(AT_10));
+    expect(rows).toMatchObject([{ status: "pending" }]);
   });
 });

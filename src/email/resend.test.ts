@@ -28,14 +28,15 @@ describe("resendSender", () => {
   });
 
   it.each([
-    [401, "validation_error", "retry"],
+    [401, "validation_error", "blocked"],
+    [403, "invalid_api_key", "blocked"],
     [403, "validation_error", "failed"],
     [422, "missing_required_field", "failed"],
     [409, "concurrent_idempotent_requests", "retry"],
     [409, "invalid_idempotent_request", "failed"],
     [429, "rate_limit_exceeded", "retry"],
-    [429, "daily_quota_exceeded", "quota"],
-    [429, "monthly_quota_exceeded", "quota"],
+    [429, "daily_quota_exceeded", "blocked"],
+    [429, "monthly_quota_exceeded", "blocked"],
     [500, "application_error", "retry"],
   ])("reads %i %s as %s", async (status, name, kind) => {
     const { send } = sender(async () =>

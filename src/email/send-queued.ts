@@ -27,7 +27,7 @@ export async function sendQueued(db: Db, emailId: string): Promise<void> {
     return;
   }
   const result = await deliverEmail(emailId, deps);
-  if (result === "failed" || result === "quota" || result === "pending") {
+  if (result === "failed" || result === "blocked" || result === "pending") {
     console.error(`sendQueued: the email was not sent (${result})`);
   }
 }

@@ -5,13 +5,20 @@ import type { EmailContent } from "./render";
 
 const SEND_URL = "https://api.resend.com/emails";
 const TIMEOUT_MS = 10_000;
+const BLOCKED = new Set([
+  "daily_quota_exceeded",
+  "monthly_quota_exceeded",
+  "missing_api_key",
+  "restricted_api_key",
+  "invalid_api_key",
+]);
 
 export type SendOutcome =
   | { kind: "sent" }
   /** Worth trying again later. */
   | { kind: "retry"; code: string }
-  /** The daily or monthly limit is used up: stop sending for now. */
-  | { kind: "quota"; code: string }
+  /** The quota is used up or the API key is refused: stop sending for now. */
+  | { kind: "blocked"; code: string }
   /** This email will never be accepted as it is. */
   | { kind: "failed"; code: string };
 
@@ -56,13 +63,10 @@ export function resendSender(config: {
 
     const name = await errorName(response);
     const code = `${response.status} ${name}`;
-    if (name === "daily_quota_exceeded" || name === "monthly_quota_exceeded") {
-      return { kind: "quota", code };
-    }
-    // 401 is a wrong or missing API key: fixing the setting fixes every email,
-    // so none is given up on for it.
+    // A used-up quota or a bad key is not this email's fault, and fixing it fixes
+    // every email, so none is given up on for it.
+    if (response.status === 401 || BLOCKED.has(name)) return { kind: "blocked", code };
     if (
-      response.status === 401 ||
       response.status === 429 ||
       response.status >= 500 ||
       name === "concurrent_idempotent_requests" ||

@@ -77,7 +77,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
         : "overview"
       : booking.state !== "open"
         ? "overview"
-        : asked === "review" && !startsAt
+        : asked === "review" && (!startsAt || taken)
           ? "time"
           : asked;
 
@@ -87,6 +87,18 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
     // StepFrame focuses its own heading; this covers the other screens.
     if (moved) headingRef.current?.focus();
   }, [screen, moved]);
+
+  // Keep the URL on the screen that is shown. Otherwise, after Back to a refused
+  // time, picking another would jump straight to the review.
+  useEffect(() => {
+    // Only a URL that still says what this render saw: just after a push, the
+    // search params lag one render behind.
+    if (asked === view || new URLSearchParams(window.location.search).get("view") !== asked) return;
+    const url = view === "overview" ? window.location.pathname : `?view=${view}`;
+    // Not the current state object: Next ignores a call that carries its own.
+    const state = window.history.state?.manage ? { manage: true } : null;
+    window.history.replaceState(state, "", url);
+  }, [asked, view]);
 
   const onPop = useEffectEvent(() => {
     setMoved(true);
@@ -125,7 +137,11 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
     setProblem(null);
     let result;
     try {
-      result = await cancelAction({ token, currentStartsAt: booking.startsAt });
+      result = await cancelAction({
+        token,
+        currentStartsAt: booking.startsAt,
+        currentBarberId: booking.barberId,
+      });
     } catch {
       result = { ok: false, reason: "error" } as const;
     }
@@ -146,6 +162,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
       result = await rescheduleAction({
         token,
         currentStartsAt: booking.startsAt,
+        currentBarberId: booking.barberId,
         barberId,
         startsAt,
       });
@@ -155,7 +172,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
     setSending(false);
     if (result.ok) {
       setMoved(true);
-      setOutcome({ kind: "rescheduled", booking: result.booking, previous: booking });
+      setOutcome({ kind: "rescheduled", booking: { ...booking, ...result.moved }, previous: booking });
     } else if (result.reason === "slot_taken" || result.reason === "time_not_offered") {
       // Back to the times, with fresh ones. The chosen time stays in `startsAt`
       // for the message; the list no longer offers it.

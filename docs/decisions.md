@@ -118,11 +118,11 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-62 | "Any barber" is first and pre-selected | 4 | Active |
 | D-63 | An unknown confirmation token returns status 200 | 4 | Active |
 | D-64 | The shop's name, phone and address live in one constant | 4 | Active |
-| D-84 | The manage page has a rate limit and no bot check | 5 | Active |
 | D-65 | Light theme only in version 1 | 4 | Active |
 | D-76 | The home page is about booking and visiting | Before 5 | Active |
 | D-77 | Shop opening hours are a constant in code | Before 5 | Active |
 | D-78 | Open or closed is worked out on the server per request | Before 5 | Active |
+| D-84 | The manage page has a rate limit and no bot check | 5 | Active |
 
 **Database changes, testing and delivery**
 
@@ -186,7 +186,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 
 ### D-06 One reminder email each morning
 - **Decision:** one reminder email goes out each morning for the next day's booked online appointments, by the shop's calendar.
-- **Tradeoff:** a booking made after that morning's run for the next day gets no reminder, only its confirmation.
+- **Tradeoff:** a booking made after that morning's run for the next day gets no reminder, only its confirmation. A day when the job does not run gets no reminders: the next run looks only at its own tomorrow.
 - **Step:** 5 · **Status:** Active
 
 ### D-07 A bot check and rate limits instead of one-time codes
@@ -384,7 +384,7 @@ The choices favour a small demo that one person can build and run for free, whil
 ## Email
 
 ### D-79 Emails are queued in the database
-- **Decision:** the booking, cancel or reschedule writes a row in `emails` in the same transaction. It is sent after the response, and the daily job sends whatever is still waiting. A sender claims the row for 5 minutes and sends with an idempotency key, so it is not sent twice. An email is given up after 5 attempts or once the appointment has started. A row holds no address and no text.
+- **Decision:** the booking, cancel or reschedule writes a row in `emails` in the same transaction. It is sent after the response, and the daily job sends whatever is still waiting. A sender claims the row for 5 minutes and sends with an idempotency key, so it is not sent twice. An email is given up after 5 attempts or once the appointment has started; a used-up quota or a refused API key stops the run without counting an attempt. A row holds no address and no text.
 - **Why:** a failed send never loses a booking, and nothing is forgotten if the server stops between the two.
 - **Tradeoff:** a table to run, and a failed email waits up to a day (C-07 is the larger answer). A retry more than 24 hours after a send whose answer was lost could send a second copy.
 - **Step:** 5 · **Status:** Active
@@ -523,12 +523,6 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Why:** one place to change them. The page does not promise an email, because visitors to the demo get none (D-82).
 - **Step:** 4 · **Status:** Active
 
-### D-84 The manage page has a rate limit and no bot check
-- **Decision:** `/book/manage/<token>` is protected like the confirmation page: not cached or indexed, no Referer, no third-party scripts. Cancel and reschedule share a limit of 10 attempts per 10 minutes per client. The slot list learns which booking is moving from a request header, not the URL.
-- **Why:** the link is the customer's key (D-52). Turnstile would load another company's script on that page, and a token in a URL ends up in logs.
-- **Tradeoff:** a script holding a real link is held back only by the limit.
-- **Step:** 5 · **Status:** Active
-
 ### D-65 Light theme only in version 1
 - **Tradeoff:** no dark mode.
 - **Step:** 4 · **Status:** Active
@@ -550,6 +544,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Why:** the status is in Toronto time whatever the visitor's clock says.
 - **Tradeoff:** a tab left open shows the status from when it loaded.
 - **Step:** Before 5 · **Status:** Active
+
+### D-84 The manage page has a rate limit and no bot check
+- **Decision:** `/book/manage/<token>` is protected like the confirmation page: not cached or indexed, no Referer, no third-party scripts. Cancel and reschedule share a limit of 10 attempts per 10 minutes per client. The slot list learns which booking is moving from a request header, not the URL.
+- **Why:** the link is the customer's key (D-52). Turnstile would load another company's script on that page, and a token in a URL ends up in logs.
+- **Tradeoff:** a script holding a real link is held back only by the limit.
+- **Step:** 5 · **Status:** Active
 
 ## Database changes, testing and delivery
 

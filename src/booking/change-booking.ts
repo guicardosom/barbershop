@@ -12,7 +12,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { PG, pgErrorInfo } from "../db/pg-error";
-import { appointments } from "../db/schema";
+import { appointments, barbers } from "../db/schema";
 import { queueEmail, skipPendingEmails } from "../email/queue";
 import { rankBarbers } from "./assign";
 import { isSlotFree, shopDay } from "./availability";
@@ -26,18 +26,22 @@ import {
   getActiveService,
   lockBarber,
   type Db,
+  type Tx,
 } from "./queries";
 import { retryDeadlock, safeError, type Sleep } from "./transaction";
 
 const token = z.string().regex(TOKEN_SHAPE);
-/** The start time the page showed, so a stale tab cannot change a moved booking. */
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
-export const cancelInput = z.object({ token, currentStartsAt: instant });
+// What the page showed, so a stale tab cannot change a booking that has moved
+// to another time or barber since.
+const current = { currentStartsAt: instant, currentBarberId: z.uuid() };
+
+export const cancelInput = z.object({ token, ...current });
 
 export const rescheduleInput = z.object({
   token,
-  currentStartsAt: instant,
+  ...current,
   /** A barber's id, or "any". */
   barberId: z.union([z.uuid(), z.literal("any")]),
   startsAt: instant,
@@ -63,8 +67,11 @@ type Refusal =
 
 export type CancelResult = { ok: true } | { ok: false; reason: Refusal };
 
+/** Where the booking is after a move, as the move itself saw it. */
+export type Moved = { barberId: string; barberName: string; startsAt: Date; endsAt: Date };
+
 export type RescheduleResult =
-  | { ok: true }
+  | { ok: true; moved: Moved }
   | {
       ok: false;
       reason:
@@ -107,9 +114,8 @@ const minutesOf = (a: Pick<Appointment, "startsAt" | "endsAt">) =>
 export async function cancelBooking(raw: unknown, deps: ChangeDeps): Promise<CancelResult> {
   const parsed = cancelInput.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
-  const { currentStartsAt } = parsed.data;
+  const { currentStartsAt, currentBarberId } = parsed.data;
   const hash = manageTokenHash(parsed.data.token);
-  const now = deps.now();
 
   try {
     const outcome = await retryDeadlock(
@@ -119,10 +125,11 @@ export async function cancelBooking(raw: unknown, deps: ChangeDeps): Promise<Can
           if (!found) return { ok: false, reason: "not_found" };
           // Already done (a double tap or a retry): succeed, with no second email.
           if (found.status === "cancelled") return { ok: true };
-          if (found.startsAt.getTime() !== currentStartsAt.getTime()) {
+          if (hasMoved(found, currentStartsAt, currentBarberId)) {
             return { ok: false, reason: "changed" };
           }
-          if (changeRefusal(found, now)) return { ok: false, reason: "too_late" };
+          // The clock is read here, not before waiting for the lock.
+          if (changeRefusal(found, deps.now())) return { ok: false, reason: "too_late" };
 
           await tx
             .update(appointments)
@@ -156,9 +163,22 @@ export async function rescheduleBooking(raw: unknown, deps: ChangeDeps): Promise
   }
 }
 
+const hasMoved = (found: Appointment, startsAt: Date, barberId: string) =>
+  found.startsAt.getTime() !== startsAt.getTime() || found.barberId !== barberId;
+
+async function movedTo(db: Db | Tx, at: Omit<Moved, "barberName">): Promise<Moved> {
+  const [barber] = await db
+    .select({ name: barbers.name })
+    .from(barbers)
+    .where(eq(barbers.id, at.barberId));
+  return { ...at, barberName: barber.name };
+}
+
 type Move = z.output<typeof rescheduleInput>;
 type Attempt =
-  | { kind: "done"; emailId?: string }
+  | { kind: "done"; moved: Moved; emailId?: string }
+  /** Already what was asked for. */
+  | { kind: "same" }
   | { kind: "refused"; reason: Refusal | "cancelled" }
   | { kind: "busy" }
   | { kind: "not_offered" };
@@ -171,9 +191,9 @@ const isAt = (found: Appointment, move: Move) =>
 
 /** What stops this move, whichever barber is tried. */
 function refusalFor(found: Appointment, move: Move, now: Date): Attempt | null {
-  if (isAt(found, move)) return { kind: "done" };
+  if (isAt(found, move)) return { kind: "same" };
   if (found.status === "cancelled") return { kind: "refused", reason: "cancelled" };
-  if (found.startsAt.getTime() !== move.currentStartsAt.getTime()) {
+  if (hasMoved(found, move.currentStartsAt, move.currentBarberId)) {
     return { kind: "refused", reason: "changed" };
   }
   const reason = changeRefusal(found, now);
@@ -184,11 +204,15 @@ async function reschedule(move: Move, deps: ChangeDeps): Promise<RescheduleResul
   const { db } = deps;
   const hash = manageTokenHash(move.token);
   const now = deps.now();
+  const unchanged = async (at: Appointment): Promise<RescheduleResult> => ({
+    ok: true,
+    moved: await movedTo(db, { barberId: at.barberId, startsAt: at.startsAt, endsAt: at.endsAt }),
+  });
 
   const found = await findByManageTokenHash(db, hash);
   if (!found) return { ok: false, reason: "not_found" };
   const early = refusalFor(found, move, now);
-  if (early?.kind === "done") return { ok: true };
+  if (early?.kind === "same") return unchanged(found);
   if (early?.kind === "refused") return { ok: false, reason: early.reason };
 
   const service = await getActiveService(db, found.serviceId);
@@ -207,11 +231,13 @@ async function reschedule(move: Move, deps: ChangeDeps): Promise<RescheduleResul
 
   let offered = false;
   for (const barberId of candidates) {
-    const attempt = await tryMove(deps, { move, hash, day, now, barberId });
+    const attempt = await tryMove(deps, { move, hash, day, barberId });
     if (attempt.kind === "done") {
       if (attempt.emailId) deps.onEmailQueued?.(attempt.emailId);
-      return { ok: true };
+      return { ok: true, moved: attempt.moved };
     }
+    // Another request made the same move first.
+    if (attempt.kind === "same") return unchanged((await findByManageTokenHash(db, hash))!);
     if (attempt.kind === "refused") return { ok: false, reason: attempt.reason };
     if (attempt.kind === "busy") offered = true;
   }
@@ -220,9 +246,9 @@ async function reschedule(move: Move, deps: ChangeDeps): Promise<RescheduleResul
 
 async function tryMove(
   deps: ChangeDeps,
-  args: { move: Move; hash: string; day: { start: Date; end: Date }; now: Date; barberId: string },
+  args: { move: Move; hash: string; day: { start: Date; end: Date }; barberId: string },
 ): Promise<Attempt> {
-  const { move, hash, day, now, barberId } = args;
+  const { move, hash, day, barberId } = args;
   try {
     return await retryDeadlock(
       () =>
@@ -233,6 +259,8 @@ async function tryMove(
           // Read again, now holding the row, so a cancel cannot slip in.
           const found = await findByManageTokenHash(tx, hash, true);
           if (!found) return { kind: "refused", reason: "not_found" };
+          // Read the clock now that the rows are held (D-05).
+          const now = deps.now();
           const refusal = refusalFor(found, move, now);
           if (refusal) return refusal;
           if (!offers) return { kind: "not_offered" };
@@ -245,15 +273,13 @@ async function tryMove(
             return { kind: exists ? "busy" : "not_offered" };
           }
 
+          const endsAt = new Date(move.startsAt.getTime() + durationMinutes * 60_000);
           await tx
             .update(appointments)
-            .set({
-              barberId,
-              startsAt: move.startsAt,
-              endsAt: new Date(move.startsAt.getTime() + durationMinutes * 60_000),
-            })
+            .set({ barberId, startsAt: move.startsAt, endsAt })
             .where(eq(appointments.id, found.id));
-          await skipPendingEmails(tx, found.id);
+          // A change of barber alone leaves the reminder for that time valid.
+          await skipPendingEmails(tx, found.id, move.startsAt);
           const emailId = await queueEmail(tx, {
             appointmentId: found.id,
             kind: "rescheduled",
@@ -261,7 +287,8 @@ async function tryMove(
             previousStartsAt: found.startsAt,
             previousBarberId: found.barberId,
           });
-          return { kind: "done", emailId };
+          const moved = await movedTo(tx, { barberId, startsAt: move.startsAt, endsAt });
+          return { kind: "done", moved, emailId };
         }),
       deps.sleep,
     );

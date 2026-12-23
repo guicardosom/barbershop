@@ -1,7 +1,7 @@
 // Putting emails in the queue (docs/decisions.md, D-79). Call these inside the
 // transaction that makes the change being reported, so the change and the
 // intent to email are saved together or not at all. Sending is deliver.ts.
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import type { Db, Tx } from "../booking/queries";
 import { shopDay } from "../booking/availability";
 import { appointments, emails } from "../db/schema";
@@ -23,18 +23,34 @@ export async function queueEmail(
   return row.id;
 }
 
-/** Drops the unsent emails of an appointment that has just moved or been cancelled. */
-export async function skipPendingEmails(tx: Tx, appointmentId: string): Promise<void> {
+/**
+ * Drops the unsent emails of an appointment that has just moved or been
+ * cancelled. A reminder for `keepReminderAt`, the time it still has, stays.
+ */
+export async function skipPendingEmails(
+  tx: Tx,
+  appointmentId: string,
+  keepReminderAt?: Date,
+): Promise<void> {
   await tx
     .update(emails)
     .set({ status: "skipped" })
-    .where(and(eq(emails.appointmentId, appointmentId), eq(emails.status, "pending")));
+    .where(
+      and(
+        eq(emails.appointmentId, appointmentId),
+        eq(emails.status, "pending"),
+        keepReminderAt
+          ? or(ne(emails.kind, "reminder"), ne(emails.startsAt, keepReminderAt))
+          : undefined,
+      ),
+    );
 }
 
 /**
  * Queues a reminder for every booked online appointment on the shop day after
- * `now`. Safe to run twice: one reminder per appointment and time. Returns how
- * many were added.
+ * `now`. Safe to run twice: one reminder per appointment and time. One that was
+ * skipped unsent, because the booking moved away and back, is queued again.
+ * Returns how many were queued.
  */
 export async function queueReminders(db: Db, now: Date): Promise<number> {
   const tomorrow = shopDay(shopDay(now).end);
@@ -67,7 +83,12 @@ export async function queueReminders(db: Db, now: Date): Promise<number> {
           ),
         ),
     )
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: [emails.appointmentId, emails.startsAt],
+      targetWhere: sql`${emails.kind} = 'reminder'`,
+      set: { status: "pending", attempts: 0, claimedUntil: null, lastError: null },
+      setWhere: sql`${emails.status} = 'skipped' AND ${emails.sentAt} IS NULL`,
+    })
     .returning({ id: emails.id });
   return added.length;
 }

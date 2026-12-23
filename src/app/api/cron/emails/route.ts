@@ -26,9 +26,9 @@ export async function GET(request: Request) {
       return Response.json({ error: "not_configured", reminders }, { status: 500, headers: NO_STORE });
     }
     const emails = await deliverPending(deps);
-    if (emails.failed || emails.quota || emails.pending) {
+    if (emails.failed || emails.blocked || emails.pending) {
       console.error(
-        `GET /api/cron/emails: ${emails.failed} failed, ${emails.pending} to retry, quota ${emails.quota ? "reached" : "ok"}`,
+        `GET /api/cron/emails: ${emails.failed} failed, ${emails.pending} to retry, sending ${emails.blocked ? "blocked (quota or API key)" : "ok"}`,
       );
     }
     return Response.json({ reminders, emails }, { headers: NO_STORE });

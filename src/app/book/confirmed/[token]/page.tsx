@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { CHANGE_CUTOFF_HOURS } from "@/booking/config";
 import { getConfirmation } from "@/booking/confirmation";
+import { getManagedBooking } from "@/booking/managed-booking";
 import { buttonClass } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
 import { SHOP } from "@/lib/shop";
@@ -48,7 +49,12 @@ async function Confirmation({
   await connection();
   const { token } = await params;
   const booking = await getConfirmation(getDb(), token);
-  if (!booking) notFound();
+  if (!booking) {
+    // The customer was told to save this page, so after a cancel it leads to the
+    // page that says so. An unknown token still gets "not found".
+    if (await getManagedBooking(getDb(), token, new Date())) redirect(`/book/manage/${token}`);
+    notFound();
+  }
   // Cosmetic only: the booking does not record whether "any barber" was chosen.
   const pickedForYou = (await searchParams).barber === "any";
   const closed =
