@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 22, 2026 (through the step 5 backend)
+Last updated: Dec 22, 2026 (through step 5)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 4 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits) are done, and so is the home page. Step 5 is under way: emails, the daily job and the cancel and reschedule rules exist, their screens do not. Steps 6 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Steps 6 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -79,7 +79,8 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 | `assign.ts` | Order in which barbers are tried for "Any barber" |
 | `slots.ts` | `listSlots`: free start times for one day. Read only |
 | `create-booking.ts` | `createBooking`: the booking transaction |
-| `change-booking.ts` | `cancelBooking` and `rescheduleBooking`, by manage token. No screen calls them yet |
+| `change-booking.ts` | `cancelBooking` and `rescheduleBooking`, by manage token |
+| `managed-booking.ts` | What the manage page shows, and what can still be done |
 | `transaction.ts` | Deadlock retry and errors without personal data, for both of the above |
 | `queries.ts` | All reads, plus `lockBarber` (`SELECT ... FOR UPDATE`) |
 | `input.ts` | Zod schema for a booking request |
@@ -137,8 +138,10 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached. A manage token in the `x-manage-token` header lets that booking's own time count as free, for rescheduling.
 - **`/api/cron/emails`**: the daily job. Refuses without the scheduler's secret, and answers with counts only.
-- **`submitBooking`** (`actions.ts`): the only server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
-- **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63).
+- **`submitBooking`** (`actions.ts`): the booking's server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
+- **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
+- **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
+- **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end
@@ -149,6 +152,13 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 4. `guardBooking` counts the attempt, then checks the token with Cloudflare. A failure returns "too many attempts" or "bot check failed" and nothing is booked.
 5. `placeBooking` runs the booking transaction above and returns a result.
 6. On success the browser opens `/book/confirmed/<token>`. On a recoverable failure it shows the matching alert and keeps the details.
+
+## One change, end to end
+
+1. The customer opens the link from the email or the confirmation page, and `/book/manage/<token>` shows what can still be done.
+2. To move it, they pick a barber and a time. `/api/slots` gets the token in a header, so the booking's own time counts as free.
+3. `rescheduleAction` counts the attempt, then `rescheduleBooking` moves the appointment and queues the email in one transaction.
+4. The email is sent after the response. A time taken meanwhile returns to the list; a booking changed elsewhere asks for a reload.
 
 ## Known gaps and release steps
 

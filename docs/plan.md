@@ -112,7 +112,7 @@ Each technology is a recorded decision with its reasons and tradeoffs: see `docs
 | TimeOff       | barber, start, end, reason                                         |
 | Customer      | name, email, phone                                                 |
 | Appointment   | barber, service, customer (optional), walk-in name, source, start, end, status, price, manage token hash |
-| Email         | appointment, kind, appointment start, status, attempts                             |
+| Email         | appointment, kind, appointment start, status, attempts, previous start and barber                             |
 
 A PostgreSQL exclusion constraint on barber and time range enforces F4 in the database. It goes in as a hand-written SQL migration, since the ORM does not generate it.
 
@@ -165,9 +165,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 1. Replace the placeholder page with the shop's front door: a "Book an appointment" button, whether the shop is open, its hours, address and phone (`docs/design/00-home*.png`).
 2. Check it at 360 px and on a desktop, with axe in the end-to-end tests.
 
-### Step 5: Emails, cancel and reschedule (in progress)
-
-Built: the email queue, sending, the daily job and the cancel and reschedule rules. Left: the screens and their end-to-end tests.
+### Step 5: Emails, cancel and reschedule (done)
 
 1. Verify a sending domain in Resend. Deferred: there is no domain yet (D-82).
 2. Add the email retry and reminder fields.

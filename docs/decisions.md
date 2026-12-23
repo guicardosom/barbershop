@@ -22,7 +22,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-02 | One service or one combo per booking | 1 | Active |
 | D-03 | Customers pay in the shop in version 1 | 1 | Active |
 | D-04 | The shop is made up | 1 | Active |
-| D-05 | Cancel or reschedule online until 2 hours before | 5 | Active (screens not built yet) |
+| D-05 | Cancel or reschedule online until 2 hours before | 5 | Active |
 | D-06 | One reminder email each morning | 5 | Active |
 | D-07 | A bot check and rate limits instead of one-time codes | 1 | Active |
 | D-08 | Free plans on Vercel and Neon for the demo | 1 | Active |
@@ -73,10 +73,10 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-38 | Slots start every 15 minutes | 3 | Active |
 | D-39 | Booking window: 1 hour to 30 days ahead | 3 | Active |
 | D-40 | "Any barber" picks the least busy free barber | 3 | Active |
-| D-41 | Reschedule updates the same appointment | 5 | Active (screens not built yet) |
+| D-41 | Reschedule updates the same appointment | 5 | Active |
 | D-42 | A repeat submit returns the first booking | 3 | Active |
 | D-43 | A time that was never a slot is "time not offered" | 3 | Active |
-| D-83 | A reschedule changes the time and barber only | 5 | Active (screens not built yet) |
+| D-83 | A reschedule changes the time and barber only | 5 | Active |
 
 **Email**
 
@@ -86,6 +86,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-80 | No customer-typed text in emails | 5 | Active |
 | D-81 | A cancel or reschedule is also emailed | 5 | Active |
 | D-82 | No sending domain yet | 5 | Active |
+| D-85 | An email stores where a booking moved from | 5 | Active |
 
 **Security and privacy**
 
@@ -117,6 +118,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-62 | "Any barber" is first and pre-selected | 4 | Active |
 | D-63 | An unknown confirmation token returns status 200 | 4 | Active |
 | D-64 | The shop's name, phone and address live in one constant | 4 | Active |
+| D-84 | The manage page has a rate limit and no bot check | 5 | Active |
 | D-65 | Light theme only in version 1 | 4 | Active |
 | D-76 | The home page is about booking and visiting | Before 5 | Active |
 | D-77 | Shop opening hours are a constant in code | Before 5 | Active |
@@ -180,7 +182,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 
 ### D-05 Cancel or reschedule online until 2 hours before
 - **Decision:** customers can cancel or reschedule online until 2 hours before the appointment. Exactly 2 hours before is still allowed. It is checked again after the rows are locked.
-- **Step:** 5 · **Status:** Active (screens not built yet)
+- **Step:** 5 · **Status:** Active
 
 ### D-06 One reminder email each morning
 - **Decision:** one reminder email goes out each morning for the next day's booked online appointments, by the shop's calendar.
@@ -362,7 +364,7 @@ The choices favour a small demo that one person can build and run for free, whil
 
 ### D-41 Reschedule updates the same appointment
 - **Decision:** the private link stays the same. The new time follows the booking window. The price is kept unless the service changes (online it cannot, D-83).
-- **Step:** 5 · **Status:** Active (screens not built yet)
+- **Step:** 5 · **Status:** Active
 
 ### D-42 A repeat submit returns the first booking
 - **Decision:** the booking form sends a one-time submission ID, stored on the appointment as a unique SHA-256 hash. A repeat gets the first booking's manage link back, so only the hash is kept: reading the database is not enough to replay a submission. A double tap or a retried request returns the first booking instead of a "slot just taken" message or, with "any barber", a second booking.
@@ -377,7 +379,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** a customer can move a booking to another time or barber. The service, price and booked length stay, even if the service has been edited since. Another service means cancel and book again. If the service is no longer offered, the booking can only be cancelled.
 - **Why:** it reuses the barber and time screens.
 - **Tradeoff:** changing service takes two actions, and the old slot is given up first.
-- **Step:** 5 · **Status:** Active (screens not built yet)
+- **Step:** 5 · **Status:** Active
 
 ## Email
 
@@ -402,6 +404,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** emails go from Resend's `onboarding@resend.dev`, so they reach only the Resend account's own address. The screens do not depend on email: the confirmation page will link to the manage page.
 - **Why:** the demo has no domain.
 - **Tradeoff:** visitors get no email, and those sends are recorded as failed. Verifying a domain later needs DNS records and a new `EMAIL_FROM` (`docs/deploy.md`).
+- **Step:** 5 · **Status:** Active
+
+### D-85 An email stores where a booking moved from
+- **Decision:** a "rescheduled" row in `emails` keeps the previous start time and barber.
+- **Why:** the email says where the booking was, and the appointment is updated in place (D-41), so nothing else remembers it.
+- **Tradeoff:** two columns that only one kind of email uses.
 - **Step:** 5 · **Status:** Active
 
 ## Security and privacy
@@ -511,8 +519,15 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 4 · **Status:** Active
 
 ### D-64 The shop's name, phone and address live in one constant
-- **Decision:** `src/lib/shop.ts`. In version 1 the confirmation tells the customer to call the shop. Step 5 replaces that line with the email note ("A confirmation email is on its way, with a link to cancel or reschedule.") and removes the phone line, in that one place.
+- **Decision:** `src/lib/shop.ts`. The confirmation shows the shop's address and phone, and tells the customer to save the page, which links to the manage page.
+- **Why:** one place to change them. The page does not promise an email, because visitors to the demo get none (D-82).
 - **Step:** 4 · **Status:** Active
+
+### D-84 The manage page has a rate limit and no bot check
+- **Decision:** `/book/manage/<token>` is protected like the confirmation page: not cached or indexed, no Referer, no third-party scripts. Cancel and reschedule share a limit of 10 attempts per 10 minutes per client. The slot list learns which booking is moving from a request header, not the URL.
+- **Why:** the link is the customer's key (D-52). Turnstile would load another company's script on that page, and a token in a URL ends up in logs.
+- **Tradeoff:** a script holding a real link is held back only by the limit.
+- **Step:** 5 · **Status:** Active
 
 ### D-65 Light theme only in version 1
 - **Tradeoff:** no dark mode.
