@@ -20,7 +20,7 @@ export type AvailabilityInput = {
   hours: WorkingWindow[];
   durationMinutes: number;
   timeOff: Busy[];
-  /** Non-cancelled appointments only. */
+  /** Appointments that hold their time: not cancelled or no-show. */
   appointments: Busy[];
   now: Date;
   /** Apply the booking window. Default true; false for walk-ins. */
@@ -71,6 +71,15 @@ function openPeriods(
     }
   }
   return merged;
+}
+
+/** Whether [startsAt, endsAt) lies inside one working period of that shop day. */
+export function withinHours(hours: WorkingWindow[], startsAt: Date, endsAt: Date): boolean {
+  const { date } = shopDay(startsAt);
+  const { weekday } = DateTime.fromISO(date, { zone: SHOP_ZONE });
+  return openPeriods(date, weekday, hours).some(
+    ({ open, close }) => open.toMillis() <= startsAt.getTime() && endsAt.getTime() <= close.toMillis(),
+  );
 }
 
 /** Slot starts (UTC) that are free on the date, ascending. */

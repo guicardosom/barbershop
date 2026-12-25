@@ -1,11 +1,12 @@
 // What the manage page shows. Found by the manage token's hash, like the
 // confirmation page, but cancelled bookings are included: the customer is told
 // what happened. No email or phone is read. Never log the token.
-import { eq } from "drizzle-orm";
-import { appointments, barbers, customers, services } from "../db/schema";
+import { and, desc, eq } from "drizzle-orm";
+import { appointments, barbers, customers, emails, services } from "../db/schema";
 import { changeRefusal } from "./change-booking";
 import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
-import { listBarbersForService, type Db } from "./queries";
+import { inApprovedTimeOff, listBarbersForService, type Db } from "./queries";
+import { findReplacements, type Replacement } from "./replacement";
 
 /** What the customer can do with the booking right now. The actions check again. */
 export type ManageState =
@@ -31,6 +32,10 @@ export type ManagedBooking = {
   customerName: string | null;
   /** Who the booking can move to. */
   barbers: { id: string; name: string }[];
+  /** The booked barber will be away, so there is no cut-off (D-96). */
+  barberUnavailable: boolean;
+  /** Then: who can take this same time, or null if nobody is free. */
+  offer: Replacement | null;
 };
 
 export async function getManagedBooking(
@@ -41,6 +46,8 @@ export async function getManagedBooking(
   if (!TOKEN_SHAPE.test(token)) return undefined;
   const [row] = await db
     .select({
+      id: appointments.id,
+      unavailable: inApprovedTimeOff,
       status: appointments.status,
       serviceId: appointments.serviceId,
       serviceName: services.name,
@@ -59,9 +66,10 @@ export async function getManagedBooking(
     .where(eq(appointments.manageTokenHash, manageTokenHash(token)));
   if (!row) return undefined;
 
-  const { status, serviceActive, startsAt, endsAt, ...shown } = row;
+  const { id, unavailable, status, serviceActive, startsAt, endsAt, ...shown } = row;
   const options = serviceActive ? await listBarbersForService(db, row.serviceId) : [];
-  const refusal = changeRefusal({ status, startsAt }, now);
+  const barberUnavailable = unavailable && status === "booked" && startsAt > now;
+  const refusal = changeRefusal({ status, startsAt, unavailable }, now);
   const state: ManageState =
     refusal === "cancelled"
       ? "cancelled"
@@ -73,8 +81,27 @@ export async function getManagedBooking(
             ? "cancel_only"
             : "open";
 
+  let offer: Replacement | null = null;
+  if (barberUnavailable && serviceActive) {
+    const free = await findReplacements(
+      db,
+      { id, barberId: row.barberId, serviceId: row.serviceId, startsAt, endsAt },
+      now,
+    );
+    // The one the email named, while they are still free.
+    const [named] = await db
+      .select({ barberId: emails.proposedBarberId })
+      .from(emails)
+      .where(and(eq(emails.appointmentId, id), eq(emails.kind, "barber_unavailable")))
+      .orderBy(desc(emails.createdAt))
+      .limit(1);
+    offer = free.find((b) => b.id === named?.barberId) ?? free[0] ?? null;
+  }
+
   return {
     ...shown,
+    barberUnavailable,
+    offer,
     state,
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),

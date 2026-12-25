@@ -1,6 +1,7 @@
 // Cancel and reschedule by private link (F7). The manage token is the only way
 // in. Both are allowed until 2 hours before the appointment (D-05), checked
-// again once the rows are locked.
+// again once the rows are locked. If the barber will be away, both are allowed
+// until it starts, and keeping the time skips the booking window (D-96).
 //
 // Reschedule, per candidate barber, in one transaction: lock the barber's row
 // (D-32) -> lock the appointment's row -> check it can still change -> check the
@@ -88,12 +89,13 @@ type Appointment = NonNullable<Awaited<ReturnType<typeof findByManageTokenHash>>
 
 /** Why this booking cannot be changed now, or null if it can. */
 export function changeRefusal(
-  appointment: Pick<Appointment, "status" | "startsAt">,
+  appointment: Pick<Appointment, "status" | "startsAt"> & { unavailable?: boolean },
   now: Date,
 ): "cancelled" | "too_late" | null {
   if (appointment.status === "cancelled") return "cancelled";
   const lead = appointment.startsAt.getTime() - now.getTime();
-  return appointment.status !== "booked" || lead < CHANGE_CUTOFF_HOURS * 3_600_000 ? "too_late" : null;
+  const tooLate = appointment.unavailable ? lead <= 0 : lead < CHANGE_CUTOFF_HOURS * 3_600_000;
+  return appointment.status !== "booked" || tooLate ? "too_late" : null;
 }
 
 /** For the slot list while rescheduling. Undefined unless the token can still move a booking. */
@@ -186,6 +188,8 @@ type Attempt =
 /** Already what was asked for: a double tap or a retry. */
 const isAt = (found: Appointment, move: Move) =>
   found.status === "booked" &&
+  // Its barber will be away: "any barber" at the same time must still move it.
+  !found.unavailable &&
   found.startsAt.getTime() === move.startsAt.getTime() &&
   (move.barberId === "any" || move.barberId === found.barberId);
 
@@ -267,7 +271,8 @@ async function tryMove(
 
           const busy = await barberDay(tx, barberId, day, found.id);
           const durationMinutes = minutesOf(found);
-          const slot = { durationMinutes, now, startsAt: move.startsAt };
+          const keepsTime = found.unavailable && found.startsAt.getTime() === move.startsAt.getTime();
+          const slot = { durationMinutes, now, startsAt: move.startsAt, enforceWindow: !keepsTime };
           if (!isSlotFree({ ...busy, ...slot })) {
             const exists = isSlotFree({ hours: busy.hours, timeOff: [], appointments: [], ...slot });
             return { kind: exists ? "busy" : "not_offered" };
