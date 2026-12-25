@@ -20,7 +20,7 @@ export const passwordChangeSchema = z
     confirmPassword: z.string(),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
-    error: "The two new passwords do not match.",
+    error: "Passwords don't match.",
     path: ["confirmPassword"],
   });
 

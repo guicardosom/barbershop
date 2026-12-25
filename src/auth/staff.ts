@@ -10,7 +10,7 @@ export type Staff = {
   name: string;
   email: string;
   role: "owner" | "barber";
-  /** The barber row this login belongs to. Always set for a barber. */
+  /** The barber row this login belongs to. A barber without one may see nothing. */
   barberId: string | null;
 };
 
@@ -23,8 +23,7 @@ export async function getStaff(deps: { db: Db; auth: Auth }, headers: Headers): 
     .from(user)
     .leftJoin(barbers, eq(barbers.userId, user.id))
     .where(eq(user.id, session.user.id));
-  if (!row || (row.role === "barber" && !row.barberId)) return null;
-  return row;
+  return row ?? null;
 }
 
 /**

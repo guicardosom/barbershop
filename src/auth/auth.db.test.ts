@@ -17,7 +17,7 @@ import {
 } from "./accounts";
 import { changeOwnPassword } from "./password";
 import { signIn, type SignInDeps } from "./sign-in";
-import { getStaff } from "./staff";
+import { getStaff, scheduleBarberId } from "./staff";
 
 const INSUFFICIENT_PRIVILEGE = "42501";
 const NOW = new Date("2027-01-04T15:00:00Z");
@@ -112,6 +112,15 @@ describe("sign-in", () => {
       auth.api.signUpEmail({ body: { email: "x@example.com", name: "X", password: "a long enough password" } }),
     ).rejects.toThrow();
     expect(await owner.select().from(user)).toEqual([]);
+  });
+
+  it("gives a barber with no barber row no schedule", async () => {
+    const { password } = await makeBarber();
+    await owner.update(barbers).set({ userId: null });
+    const staff = await staffFor(await cookieFor("ana@example.com", password));
+    expect(staff).toMatchObject({ role: "barber", barberId: null });
+    expect(scheduleBarberId(staff!)).toBeNull();
+    expect(scheduleBarberId(staff!, ana)).toBeNull();
   });
 
   it("gives nothing without a cookie", async () => {
@@ -218,7 +227,14 @@ describe("the owner's actions", () => {
     expect(result).toMatchObject({
       status: "deleted",
       upcoming: [
-        { startsAt: new Date("2027-01-06T15:00Z"), serviceName: "Haircut", customerName: "Cal", phone: "416-555-0100" },
+        {
+          startsAt: new Date("2027-01-06T15:00Z"),
+          endsAt: new Date("2027-01-06T15:30Z"),
+          walkIn: false,
+          serviceName: "Haircut",
+          customerName: "Cal",
+          phone: "416-555-0100",
+        },
       ],
     });
     expect(await staffFor(before)).toBeNull();

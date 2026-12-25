@@ -6,7 +6,7 @@
 //
 // The script runs this file with Node's built-in TypeScript support, so imports
 // keep their .ts extension.
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -18,9 +18,14 @@ const { account, appointments, barbers, customers, services, session, user } = s
 type Db = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** 24 characters of base64url. */
+// No 0, O, 1, l or I: the password is often read out or copied by hand.
+const PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+
+/** "Kq7t-Mw4z-Rb9x-Hv2n": 16 random characters (about 93 bits) in groups. */
 export function generatePassword(): string {
-  return randomBytes(18).toString("base64url");
+  const group = () =>
+    Array.from({ length: 4 }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join("");
+  return [group(), group(), group(), group()].join("-");
 }
 
 // Drizzle's message lists the query parameters (email, password hash), so a
@@ -121,6 +126,9 @@ export async function resetBarberPassword(db: Db, userId: string): Promise<Reset
 export type UpcomingAppointment = {
   id: string;
   startsAt: Date;
+  endsAt: Date;
+  /** The name below is a walk-in's: no phone or email. */
+  walkIn: boolean;
   serviceName: string;
   customerName: string | null;
   phone: string | null;
@@ -157,6 +165,8 @@ export async function deleteBarberAccount(db: Db, userId: string, now: Date): Pr
             .select({
               id: appointments.id,
               startsAt: appointments.startsAt,
+              endsAt: appointments.endsAt,
+              source: appointments.source,
               serviceName: services.name,
               walkInName: appointments.walkInName,
               customerName: customers.name,
@@ -180,7 +190,11 @@ export async function deleteBarberAccount(db: Db, userId: string, now: Date): Pr
       await tx.delete(user).where(eq(user.id, userId));
       return {
         status: "deleted",
-        upcoming: upcoming.map(({ walkInName, ...a }) => ({ ...a, customerName: a.customerName ?? walkInName })),
+        upcoming: upcoming.map(({ walkInName, source, ...a }) => ({
+          ...a,
+          walkIn: source === "walk_in",
+          customerName: a.customerName ?? walkInName,
+        })),
       };
     }),
   );

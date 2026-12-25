@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/book/confirmed/:token", headers: privatePage },
       { source: "/book/manage/:token", headers: privatePage },
+      // Staff pages show customer details and new passwords.
+      { source: "/staff/:path*", headers: privatePage },
     ];
   },
 };

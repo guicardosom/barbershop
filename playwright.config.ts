@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import {
+  E2E_AUTH_SECRET,
   E2E_BASE_URL,
   E2E_CRON_SECRET,
   E2E_MANAGE_TOKEN_SECRET,
@@ -75,6 +76,7 @@ export default defineConfig({
       // Set here so a real key in .env.local is never used: the stub answers.
       RESEND_API_KEY: "e2e-not-a-key",
       CRON_SECRET: E2E_CRON_SECRET,
+      BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
       EMAIL_FROM: "shop@example.com",
       APP_URL: E2E_BASE_URL,
       // Answers Cloudflare's siteverify and Resend locally.

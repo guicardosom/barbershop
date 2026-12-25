@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Step 6 has its server side (`src/auth/`) but no screens yet. Steps 7 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Step 6 (staff login: `src/auth/` and `src/app/staff/`) is built and being tested. Steps 7 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -122,7 +122,7 @@ An email's life (D-79): the change queues it in its own transaction, `after()` t
 
 ## Staff (`src/auth/`)
 
-Why: D-86 to D-90. No screen or route calls this yet.
+Why: D-86 to D-91. The screens that call this are in `src/app/staff/` (see Web).
 
 | File | Role |
 |------|------|
@@ -160,6 +160,7 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
 - **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
 - **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
+- **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset` and `delete` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end

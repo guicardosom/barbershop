@@ -74,6 +74,13 @@ pnpm db:seed
 
 Leave both variables set in that window and run `pnpm dev` there. They take priority over `.env.local`, so the app uses the local database. Close the window when you are done, or run `Remove-Item Env:DATABASE_URL, Env:DATABASE_URL_UNPOOLED`; a window that still has them set cannot reach Neon. The app also needs `MANAGE_TOKEN_SECRET`, `RATE_LIMIT_SECRET` and the Turnstile keys, which `.env.local` supplies.
 
+For the staff screens, also set a throwaway secret and make a local owner in the same window, before `pnpm dev`. Check that the script's "Target host" is `localhost`:
+
+```powershell
+$env:BETTER_AUTH_SECRET = "local-walkthrough-secret-not-a-real-one"
+pnpm staff:owner
+```
+
 Never point `DATABASE_URL` of a hand-started dev server at Neon for this. Set the
 variables inline for the one command, with the local URL.
 
@@ -89,7 +96,7 @@ The reasons for these choices (own database, production build, stubbed Cloudflar
 - **Resend is stubbed too, so no test sends an email.** `e2e/support/resend-stub.cjs` answers in the test server and writes each request to `.e2e/sent-emails.jsonl`. `playwright.config.ts` sets a fake `RESEND_API_KEY`, so a real one in `.env.local` is not used.
 - **No retries.** A test that fails once is flaky, and a retry would hide it. Failed tests keep a trace in `test-results/`.
 - **Projects.** `mobile` (360 px) runs everything. `other-timezone` runs the booking, Back and time zone tests with the browser set to Pacific/Auckland. `desktop` (1280 and 768 px) checks the card layout.
-- **Staff login** has database tests only so far (`src/auth/auth.db.test.ts`); its end-to-end tests come with its screens.
+- **Staff login.** The global setup makes an owner the way `pnpm staff:owner` does, with a new password each run. `e2e/staff.spec.ts` covers sign-in errors and the limit, a barber account from creation to deletion, password change and reset, and axe at 360 px and 1280 px.
 - **What is covered.** A full booking at 360 px, picking the day dynamically; browser Back and Forward going one step; the shop's dates and times in another time zone; slot taken (named barber and any barber), time no longer offered, barber no longer available, too many attempts and field errors; the bot check failing, expiring, not loading, showing a challenge and timing out after 15 seconds; no Cloudflare script on the confirmation page; cancel and reschedule from the emailed link, a time taken meanwhile, a booking changed in another tab, too late, past and a service that is gone; axe (WCAG 2.1 A and AA) on the home page and every main screen and error state.
 - **What is not covered.** The generic "something went wrong" alert has no test, because nothing in the app can be made to fail on demand. The real Cloudflare widget is not exercised. Axe finds only part of the accessibility problems, so keyboard use (Tab order, focus after each step, the Back button) and screen reader wording still need a manual pass.
 
