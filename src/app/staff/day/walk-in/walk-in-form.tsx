@@ -137,51 +137,53 @@ export function WalkInForm({
         onSubmit={submit}
         // A warning, and its "Save anyway", belong to what was in the form.
         onChange={() => setResult(null)}
-        className="flex flex-col gap-5"
       >
-        <fieldset aria-describedby={errors.service ? "service-error" : undefined}>
-          <legend className="font-semibold">Service</legend>
-          <div className="mt-2 flex flex-col gap-3">
-            {services.map((service) => (
-              <RadioCard key={service.id} name="serviceId" value={service.id}>
-                <span className="block font-semibold">{service.name}</span>
-                <span className="block text-sm leading-5 text-muted">
-                  {service.durationMinutes} min · {formatPrice(service.priceCents)}
-                </span>
-              </RadioCard>
-            ))}
-          </div>
-          {errors.service ? (
-            <p id="service-error" className="mt-2 flex gap-2 text-sm leading-5 font-semibold text-danger">
-              <ErrorIcon className="size-5 shrink-0" />
-              <span>{errors.service}</span>
-            </p>
-          ) : null}
+        {/* No edits while it is being saved: the answer is about what was sent. */}
+        <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
+          <fieldset aria-describedby={errors.service ? "service-error" : undefined}>
+            <legend className="font-semibold">Service</legend>
+            <div className="mt-2 flex flex-col gap-3">
+              {services.map((service) => (
+                <RadioCard key={service.id} name="serviceId" value={service.id}>
+                  <span className="block font-semibold">{service.name}</span>
+                  <span className="block text-sm leading-5 text-muted">
+                    {service.durationMinutes} min · {formatPrice(service.priceCents)}
+                  </span>
+                </RadioCard>
+              ))}
+            </div>
+            {errors.service ? (
+              <p id="service-error" className="mt-2 flex gap-2 text-sm leading-5 font-semibold text-danger">
+                <ErrorIcon className="size-5 shrink-0" />
+                <span>{errors.service}</span>
+              </p>
+            ) : null}
+          </fieldset>
+          <Field
+            name="time"
+            label="Start time"
+            hint="Today. Write it like 10:45 am."
+            defaultValue={defaultTime}
+            autoComplete="off"
+            error={errors.time}
+          />
+          <Field
+            name="name"
+            label="Name"
+            labelNote="(optional)"
+            hint="Up to 80 characters."
+            autoComplete="off"
+            error={errors.name}
+          />
+          <Actions>
+            <Button type="submit" disabled={!ready || sending}>
+              {sending ? "Adding walk-in…" : "Add walk-in"}
+            </Button>
+            <a href={back} className={buttonClass("secondary")}>
+              Cancel
+            </a>
+          </Actions>
         </fieldset>
-        <Field
-          name="time"
-          label="Start time"
-          hint="Today. Write it like 10:45 am."
-          defaultValue={defaultTime}
-          autoComplete="off"
-          error={errors.time}
-        />
-        <Field
-          name="name"
-          label="Name"
-          labelNote="(optional)"
-          hint="Up to 80 characters."
-          autoComplete="off"
-          error={errors.name}
-        />
-        <Actions>
-          <Button type="submit" disabled={!ready || sending}>
-            {sending ? "Adding walk-in…" : "Add walk-in"}
-          </Button>
-          <a href={back} className={buttonClass("secondary")}>
-            Cancel
-          </a>
-        </Actions>
       </form>
     </Screen>
   );

@@ -92,7 +92,16 @@ test("a walk-in, a time off request, its approval and the customer's new barber"
   await checkScreen(marco);
   await marco.getByRole("radio", { name: /^Haircut 30/ }).check({ force: true });
   await input(marco, "Name (optional)").fill("Walking Wally");
+  // While it saves, nothing can be edited: the answer is about what was sent.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await marco.route("**/staff/day/walk-in*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
   await button(marco, "Add walk-in").click();
+  await expect(input(marco, "Name (optional)")).toBeDisabled();
+  answer();
   // Outside working hours it asks first. That depends on when the test runs.
   const anyway = button(marco, "Save anyway");
   const card = marco.getByRole("listitem").filter({ hasText: "Walking Wally" });

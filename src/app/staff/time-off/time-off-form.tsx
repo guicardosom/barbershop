@@ -125,84 +125,87 @@ export function TimeOffForm(props: Props) {
           </Alert>
         ) : null}
       </div>
-      <form method="post" noValidate onSubmit={submit} onChange={changed} className="flex flex-col gap-5">
-        {props.mode === "add" ? (
-          <BarberRadios barbers={props.barbers} current={barberId} onSelect={setBarberId} />
-        ) : null}
-        <fieldset>
-          <legend className={adding ? "sr-only" : "font-semibold"}>Time off for</legend>
-          <div className="mt-2 flex flex-col gap-3">
-            <RadioCard name="kind" value="days" checked={!times} onChange={() => setTimes(false)}>
-              <span className="font-semibold">Whole days</span>
-            </RadioCard>
-            <RadioCard name="kind" value="times" checked={times} onChange={() => setTimes(true)}>
-              <span className="font-semibold">Start and end times</span>
-            </RadioCard>
-          </div>
-        </fieldset>
-        <Field
-          name="fromDate"
-          label="From date"
-          hint={adding ? undefined : "For example, January 8, 2027."}
-          autoComplete="off"
-          error={errors.fromDate}
-        />
-        <Field
-          name="toDate"
-          label="To date"
-          hint={adding ? undefined : "Same day is fine."}
-          autoComplete="off"
-          error={errors.toDate}
-        />
-        {times ? (
-          <>
-            <Field
-              name="fromTime"
-              label="Start time"
-              hint="On the first day, like 2:00 pm."
-              autoComplete="off"
-              error={errors.fromTime}
-            />
-            <Field
-              name="toTime"
-              label="End time"
-              hint="On the last day, like 6:00 pm."
-              autoComplete="off"
-              error={errors.toTime}
-            />
-          </>
-        ) : null}
-        <Field
-          name="note"
-          label="Note"
-          labelNote="(optional)"
-          hint={adding ? "Up to 100 characters." : "Up to 100 characters. Only the owner sees it."}
-          autoComplete="off"
-          error={errors.note}
-        />
-        <div ref={affectedBox} tabIndex={-1} className="flex flex-col gap-4 outline-none empty:hidden">
-          {affected ? (
+      <form method="post" noValidate onSubmit={submit} onChange={changed} >
+        {/* No edits while it is being saved: the answer is about what was sent. */}
+        <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
+          {props.mode === "add" ? (
+            <BarberRadios barbers={props.barbers} current={barberId} onSelect={setBarberId} />
+          ) : null}
+          <fieldset>
+            <legend className={adding ? "sr-only" : "font-semibold"}>Time off for</legend>
+            <div className="mt-2 flex flex-col gap-3">
+              <RadioCard name="kind" value="days" checked={!times} onChange={() => setTimes(false)}>
+                <span className="font-semibold">Whole days</span>
+              </RadioCard>
+              <RadioCard name="kind" value="times" checked={times} onChange={() => setTimes(true)}>
+                <span className="font-semibold">Start and end times</span>
+              </RadioCard>
+            </div>
+          </fieldset>
+          <Field
+            name="fromDate"
+            label="From date"
+            hint={adding ? undefined : "For example, January 8, 2027."}
+            autoComplete="off"
+            error={errors.fromDate}
+          />
+          <Field
+            name="toDate"
+            label="To date"
+            hint={adding ? undefined : "Same day is fine."}
+            autoComplete="off"
+            error={errors.toDate}
+          />
+          {times ? (
             <>
-              <h2>{affectedTitle(affected.length)}</h2>
-              <AffectedList affected={affected} />
-              <p className="text-muted">{NOTHING_CANCELLED}</p>
+              <Field
+                name="fromTime"
+                label="Start time"
+                hint="On the first day, like 2:00 pm."
+                autoComplete="off"
+                error={errors.fromTime}
+              />
+              <Field
+                name="toTime"
+                label="End time"
+                hint="On the last day, like 6:00 pm."
+                autoComplete="off"
+                error={errors.toTime}
+              />
             </>
           ) : null}
-        </div>
-        <Actions>
-          <Button type="submit" disabled={!ready || sending}>
-            {adding
-              ? sending
-                ? "Adding time off…"
-                : "Add time off"
-              : sending
-                ? "Sending request…"
-                : "Send request"}
-          </Button>
-          <a href={back} className={buttonClass("secondary")}>
-            Cancel
-          </a>
-        </Actions>
+          <Field
+            name="note"
+            label="Note"
+            labelNote="(optional)"
+            hint={adding ? "Up to 100 characters." : "Up to 100 characters. Only the owner sees it."}
+            autoComplete="off"
+            error={errors.note}
+          />
+          <div ref={affectedBox} tabIndex={-1} className="flex flex-col gap-4 outline-none empty:hidden">
+            {affected ? (
+              <>
+                <h2>{affectedTitle(affected.length)}</h2>
+                <AffectedList affected={affected} />
+                <p className="text-muted">{NOTHING_CANCELLED}</p>
+              </>
+            ) : null}
+          </div>
+          <Actions>
+            <Button type="submit" disabled={!ready || sending}>
+              {adding
+                ? sending
+                  ? "Adding time off…"
+                  : "Add time off"
+                : sending
+                  ? "Sending request…"
+                  : "Send request"}
+            </Button>
+            <a href={back} className={buttonClass("secondary")}>
+              Cancel
+            </a>
+          </Actions>
+        </fieldset>
       </form>
     </Screen>
   );

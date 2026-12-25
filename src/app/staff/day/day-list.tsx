@@ -23,15 +23,16 @@ export function DayList({ day, owner, nowIso }: { day: Day; owner: boolean; nowI
   const alertBox = useFocusOn<HTMLDivElement>(problem);
   const now = new Date(nowIso);
 
-  // Done and No-show appear when a visit starts: ask the server again then.
-  // By the server's clock, and today only, so the wait is never too long for a timer.
-  const nextStart =
-    day.date === day.today
-      ? day.appointments.find((a) => a.status === "booked" && a.startsAt > now)?.startsAt.getTime()
-      : undefined;
+  // Done and No-show appear when a visit starts: ask the server again then, by
+  // its clock. Any day, as a view left open can become today's.
+  const nextStart = day.appointments
+    .find((a) => a.status === "booked" && a.startsAt > now)
+    ?.startsAt.getTime();
   useEffect(() => {
     if (nextStart === undefined) return;
-    const timer = setTimeout(() => router.refresh(), nextStart - Date.parse(nowIso) + 1000);
+    // A timer cannot wait longer than this; a longer wait fires at once.
+    const wait = Math.min(nextStart - Date.parse(nowIso) + 1000, 2 ** 31 - 1);
+    const timer = setTimeout(() => router.refresh(), wait);
     return () => clearTimeout(timer);
   }, [nextStart, nowIso, router]);
 
