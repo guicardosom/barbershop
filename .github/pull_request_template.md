@@ -19,6 +19,7 @@
   - [ ] `0006_emails` (adds the `emails` table and lets the app update appointments; every booking writes to it)
   - [ ] `0007_email_previous` (adds where a moved booking was, for the "rescheduled" email)
   - [ ] `0008_staff_login` (adds the staff login tables, their grants and the owner protection)
+  - [ ] `0009_barber_day_view` (time off approval, the new emails, and a no-show frees its time)
 - [ ] Production has its own `BETTER_AUTH_SECRET`, and after the migrations `pnpm staff:owner` was run against production (`docs/deploy.md`, section 9)
 - [ ] **Services in the right order on production.** After the migrations are applied, run the seed once. Migration `0004` gives every existing service `sort_order` 0, so until then the list is alphabetical (Beard trim first). In PowerShell, set production's pooled `DATABASE_URL` (the app login) for this one command and then remove it, so `.env.local` stays on `development`: `$env:DATABASE_URL = "<production pooled URL>"; pnpm db:seed; Remove-Item Env:DATABASE_URL`. The seed is safe to rerun, but it overwrites the rows it owns (the four services' names, lengths, prices and order, and the barbers' names and working hours) with the seed values. If production data was edited since, do not run it: set `sort_order` another way. Then open `/book` and check the order: Haircut, Beard trim, Haircut and beard trim, Kids cut
 - [ ] Production has `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (both real, not Cloudflare test keys) and `RATE_LIMIT_SECRET`, and the app was redeployed after they were set
