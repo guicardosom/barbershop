@@ -4,7 +4,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { appointments, barbers, customers, services } from "../db/schema";
 import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
-import type { Db } from "./queries";
+import { inApprovedTimeOff, type Db } from "./queries";
 
 export type Confirmation = {
   serviceName: string;
@@ -15,6 +15,8 @@ export type Confirmation = {
   startsAt: Date;
   endsAt: Date;
   customerName: string | null;
+  /** The barber will be away, so it can be changed until it starts (D-96). */
+  barberUnavailable: boolean;
 };
 
 /** Undefined for an unknown token and for a cancelled booking: the page cannot tell them apart. */
@@ -28,6 +30,8 @@ export async function getConfirmation(db: Db, token: string): Promise<Confirmati
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       customerName: customers.name,
+      status: appointments.status,
+      unavailable: inApprovedTimeOff,
     })
     .from(appointments)
     .innerJoin(services, eq(services.id, appointments.serviceId))
@@ -37,8 +41,10 @@ export async function getConfirmation(db: Db, token: string): Promise<Confirmati
       and(eq(appointments.manageTokenHash, manageTokenHash(token)), ne(appointments.status, "cancelled")),
     );
   if (!row) return undefined;
+  const { status, unavailable, ...shown } = row;
   return {
-    ...row,
+    ...shown,
+    barberUnavailable: unavailable && status === "booked",
     durationMinutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / 60_000),
   };
 }

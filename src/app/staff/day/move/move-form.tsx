@@ -9,11 +9,14 @@ import { Actions, BackLink, Facts, Screen, Title } from "../../staff-parts";
 
 export function MoveForm({
   appointmentId,
+  current,
   to,
   back,
   rows,
 }: {
   appointmentId: string;
+  /** The booking as this screen shows it. */
+  current: { startsAt: string; barberId: string };
   to: { id: string; name: string };
   back: string;
   rows: [string, ReactNode][];
@@ -28,7 +31,12 @@ export function MoveForm({
     setProblem(null);
     let result;
     try {
-      result = await reassignAction({ appointmentId, barberId: to.id });
+      result = await reassignAction({
+        appointmentId,
+        barberId: to.id,
+        currentStartsAt: current.startsAt,
+        currentBarberId: current.barberId,
+      });
     } catch {
       result = { ok: false, reason: "error" } as const;
     }

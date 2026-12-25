@@ -57,8 +57,9 @@ async function Confirmation({
   }
   // Cosmetic only: the booking does not record whether "any barber" was chosen.
   const pickedForYou = (await searchParams).barber === "any";
-  const closed =
-    booking.startsAt.getTime() - new Date().getTime() < CHANGE_CUTOFF_HOURS * 3_600_000;
+  const lead = booking.startsAt.getTime() - new Date().getTime();
+  const away = booking.barberUnavailable && lead > 0;
+  const closed = !away && lead < CHANGE_CUTOFF_HOURS * 3_600_000;
 
   return (
     <Screen>
@@ -73,7 +74,9 @@ async function Confirmation({
         <strong>Save this page.</strong> It is how you get back to your booking.{" "}
         {closed
           ? `Online changes are closed for this appointment. To change or cancel, call the shop at ${SHOP.phone}.`
-          : `You can change or cancel online until ${changeDeadline(booking.startsAt)} (Toronto time).`}
+          : away
+            ? `${booking.barberName} can't do this appointment. You can change or cancel online until it starts.`
+            : `You can change or cancel online until ${changeDeadline(booking.startsAt)} (Toronto time).`}
       </Note>
       <Actions>
         <Link href={`/book/manage/${token}`} className={buttonClass("primary")}>

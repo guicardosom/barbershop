@@ -55,7 +55,13 @@ export const markInput = z.object({
   status: z.enum(["booked", "completed", "no_show"]),
 });
 
-export const reassignInput = z.object({ appointmentId: z.uuid(), barberId: z.uuid() });
+export const reassignInput = z.object({
+  appointmentId: z.uuid(),
+  barberId: z.uuid(),
+  // What the screen showed, so a booking changed since is not moved.
+  currentStartsAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
+  currentBarberId: z.uuid(),
+});
 
 export const dayInput = z.object({
   barberId: z.uuid().optional(),

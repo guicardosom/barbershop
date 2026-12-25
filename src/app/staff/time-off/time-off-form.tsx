@@ -63,7 +63,8 @@ export function TimeOffForm(props: Props) {
   const [sending, setSending] = useState(false);
   const [affected, setAffected] = useState<Affected[] | null>(null);
   const [problem, setProblem] = useState<"past" | "error" | null>(null);
-  const [done, setDone] = useState<Sent | null>(null);
+  // As it was sent and saved, not as the form reads by then.
+  const [done, setDone] = useState<{ sent: Sent; barberName: string; approved: boolean } | null>(null);
   const alertBox = useFocusOn<HTMLDivElement>(problem);
   const affectedBox = useFocusOn<HTMLDivElement>(affected);
 
@@ -95,14 +96,14 @@ export function TimeOffForm(props: Props) {
       result = { ok: false, reason: "error" } as const;
     }
     setSending(false);
-    if (result.ok) setDone(values);
+    if (result.ok) setDone({ sent: values, barberName, approved: result.status === "approved" });
     else if (result.reason === "confirm") setAffected(result.affected);
     else if (result.reason === "ends_before_start") {
       setErrors({ toTime: "The end time must be after the start time." });
     } else setProblem(result.reason === "in_past" ? "past" : "error");
   }
 
-  if (done) return <Done sent={done} adding={adding} barberName={barberName} />;
+  if (done) return <Done {...done} adding={adding} />;
 
   return (
     <Screen>
@@ -207,7 +208,18 @@ export function TimeOffForm(props: Props) {
   );
 }
 
-function Done({ sent, adding, barberName }: { sent: Sent; adding: boolean; barberName: string }) {
+function Done({
+  sent,
+  adding,
+  barberName,
+  approved,
+}: {
+  sent: Sent;
+  adding: boolean;
+  barberName: string;
+  /** A barber can ask again for dates the owner has approved already. */
+  approved: boolean;
+}) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   const from = formatDayHeading(sent.fromDate);
@@ -215,7 +227,7 @@ function Done({ sent, adding, barberName }: { sent: Sent; adding: boolean; barbe
   return (
     <Screen>
       <Heading icon={<CheckIcon className="size-9" />} headingRef={headingRef}>
-        {adding ? "Time off added" : "Request sent"}
+        {adding ? "Time off added" : approved ? "Already approved" : "Request sent"}
       </Heading>
       {adding ? (
         <>
@@ -230,7 +242,11 @@ function Done({ sent, adding, barberName }: { sent: Sent; adding: boolean; barbe
         </>
       ) : (
         <>
-          <p>The owner will review it. You can withdraw it until then.</p>
+          <p>
+            {approved
+              ? "You have this time off already. Only the owner can remove it."
+              : "The owner will review it. You can withdraw it until then."}
+          </p>
           <Facts
             rows={[
               ["From", from],
@@ -243,7 +259,7 @@ function Done({ sent, adding, barberName }: { sent: Sent; adding: boolean; barbe
                     ? "Whole day"
                     : "Whole days",
               ],
-              ["Status", "Pending"],
+              ["Status", approved ? "Approved" : "Pending"],
             ]}
           />
         </>

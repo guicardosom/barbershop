@@ -115,7 +115,7 @@ Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and requ
 
 ### Staff writes
 
-Why: D-94 to D-98. Each takes the signed-in staff member and checks their role and barber itself; for an existing appointment or time off, the barber comes from the row, not the request. Each locks the barber's row first (D-32).
+Why: D-94 to D-98. Each takes the signed-in staff member and checks their role and barber itself; for an existing appointment or time off, the barber comes from the row, not the request. Each locks the barber's row first (D-32). `findByManageTokenHash` and `findAppointment` lock an appointment in a statement of its own, so what they read next includes whatever the previous holder of the lock saved.
 
 - **Time off:** a barber's request is saved as `pending` and queues an email per owner. Approval locks the affected appointments, compares them with what the owner was shown, then approves, skips their pending reminders and queues a `barber_unavailable` email each.
 - **"Needs a new barber":** `inApprovedTimeOff` in `queries.ts`. The manage page's data, reminders, the day view and the owner's move all read it. The customer answers with the ordinary reschedule or cancel (D-96).

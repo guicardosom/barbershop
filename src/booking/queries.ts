@@ -1,6 +1,6 @@
 // Database reads for booking. Each works on the app's pool or inside a
 // transaction. Only the columns booking needs are read.
-import { and, asc, count, eq, gt, gte, lt, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, lt, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type * as schema from "../db/schema";
 import {
@@ -163,6 +163,7 @@ export async function lockBarberRow(tx: Tx, barberId: string) {
 
 /** One appointment by id, for staff. With `lock`, held until the transaction ends. */
 export async function findAppointment(db: Executor, id: string, lock = false) {
+  if (lock) await lockAppointments(db, eq(appointments.id, id));
   const query = db
     .select({
       id: appointments.id,
@@ -176,7 +177,7 @@ export async function findAppointment(db: Executor, id: string, lock = false) {
     })
     .from(appointments)
     .where(eq(appointments.id, id));
-  const [row] = await (lock ? query.for("update") : query);
+  const [row] = await query;
   return row;
 }
 
@@ -219,6 +220,15 @@ export async function barberDay(
   return { hours, timeOff: off, appointments: booked };
 }
 
+/**
+ * Locks in a statement of its own. A statement that waits for a row lock still
+ * sees other tables as they were before the wait, so `unavailable`, read in the
+ * same one, could miss time off approved by whoever held the lock.
+ */
+async function lockAppointments(db: Executor, where: SQL) {
+  await db.select({ id: appointments.id }).from(appointments).where(where).for("update");
+}
+
 export async function findBySubmission(db: Executor, submissionId: string) {
   const [row] = await db
     .select({
@@ -227,6 +237,7 @@ export async function findBySubmission(db: Executor, submissionId: string) {
       serviceId: appointments.serviceId,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      walkInName: appointments.walkInName,
       customerName: customers.name,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -242,6 +253,7 @@ export async function findBySubmission(db: Executor, submissionId: string) {
  * the appointment row is held until the transaction ends.
  */
 export async function findByManageTokenHash(db: Executor, tokenHash: string, lock = false) {
+  if (lock) await lockAppointments(db, eq(appointments.manageTokenHash, tokenHash));
   const query = db
     .select({
       id: appointments.id,
@@ -255,7 +267,7 @@ export async function findByManageTokenHash(db: Executor, tokenHash: string, loc
     })
     .from(appointments)
     .where(eq(appointments.manageTokenHash, tokenHash));
-  const [row] = await (lock ? query.for("update") : query);
+  const [row] = await query;
   return row;
 }
 

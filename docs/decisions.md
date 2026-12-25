@@ -407,7 +407,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 7 · **Status:** Active
 
 ### D-95 The shop never cancels; it offers another barber
-- **Decision:** approving time off cancels and moves nothing. Each affected online booking is emailed that the barber is not available, naming a barber who is free at the same time (ranked as in D-40), or asking for another time if nobody is. The customer accepts, picks something else or cancels by their private link. Until then the booking shows as needing a new barber. That state is worked out (booked, not started, overlapped by the barber's approved time off), never stored. The owner can move it to a free barber at the same time, after trying to reach the customer. No reminder goes out meanwhile.
+- **Decision:** approving time off cancels and moves nothing. Each affected online booking is emailed that the barber is not available, naming a barber who is free at the same time (ranked as in D-40), or asking for another time if nobody is. The customer accepts, picks something else or cancels by their private link. Until then the booking shows as needing a new barber. That state is worked out (booked, not started, overlapped by the barber's approved time off), never stored. The owner can move it to a free barber at the same time, after trying to reach the customer; a booking changed since the screen showed it is not moved. The offered barber is checked again before the email's first try. No reminder goes out meanwhile.
 - **Why:** only the customer gives up a booking.
 - **Tradeoff:** with no answer and nobody free, the booking stays and the customer finds out at the shop. The offered barber is not held. Removing the time off later sends no second email.
 - **Step:** 7 · **Status:** Active
@@ -418,7 +418,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 7 · **Status:** Active
 
 ### D-97 Walk-ins are for today, and can be removed
-- **Decision:** staff add a walk-in for today, with a service that barber offers, an optional name and the service's price. Never over another appointment. Staff type the time as text. Outside working hours or during time off it asks first, then saves. A walk-in can be removed, which marks it `cancelled`; an online booking cannot be removed by staff.
+- **Decision:** staff add a walk-in for today, with a service that barber offers, an optional name and the service's price. Never over another appointment. Staff type the time as text. A form sent again with other details adds nothing and says what was saved. Outside working hours or during time off it asks first, then saves. A walk-in can be removed, which marks it `cancelled`; an online booking cannot be removed by staff.
 - **Why:** the customer is already in the chair, and a mistake must not block the time.
 - **Tradeoff:** phone bookings for a later day are not possible.
 - **Step:** 7 · **Status:** Active

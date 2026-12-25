@@ -18,7 +18,8 @@ import { createAppLoginDb, createTestDb, resetAndMigrate, truncateAll } from "..
 import { deliverPending, type DeliverDeps } from "../email/deliver";
 import { queueReminders } from "../email/queue";
 import type { OutgoingEmail, SendOutcome } from "../email/resend";
-import { cancelBooking, rescheduleBooking } from "./change-booking";
+import { cancelBooking, movingBooking, rescheduleBooking } from "./change-booking";
+import { getConfirmation } from "./confirmation";
 import { createBooking } from "./create-booking";
 import { getDay } from "./day-view";
 import { getManagedBooking } from "./managed-booking";
@@ -293,7 +294,7 @@ describe("approving time off", () => {
     expect(await removeTimeOff({ timeOffId: id }, boss, deps())).toEqual({ ok: true });
     const s = sender();
     await deliverPending(s);
-    expect(s.sent.map((e) => e.subject).join()).not.toContain("not available");
+    expect(s.sent.map((e) => e.subject).join()).not.toContain("Your barber is away");
     expect(await getManagedBooking(app.db, booking.manageToken, NOW)).toMatchObject({ barberUnavailable: false });
   });
 });
@@ -324,6 +325,13 @@ describe("the customer of a barber who is away", () => {
     });
   });
 
+  it("is told on the confirmation page that it can change until it starts", async () => {
+    const booking = await book();
+    expect(await getConfirmation(app.db, booking.manageToken)).toMatchObject({ barberUnavailable: false });
+    await anaAway();
+    expect(await getConfirmation(app.db, booking.manageToken)).toMatchObject({ barberUnavailable: true });
+  });
+
   it("can accept any barber at the same time", async () => {
     const booking = await book();
     await anaAway();
@@ -331,6 +339,56 @@ describe("the customer of a barber who is away", () => {
       ok: true,
       moved: { barberId: ben },
     });
+  });
+
+  it("keeps its own time in the slot list, even inside the booking window", async () => {
+    const booking = await book();
+    await anaAway();
+    const moving = await movingBooking(app.db, booking.manageToken);
+    // A minute later than an hour before, so 10:00 is inside the window.
+    const late = new Date(HOUR_BEFORE.getTime() + 60_000);
+    const at = async (moved: typeof moving) => {
+      const result = await listSlots(
+        { serviceId, barberId: ben, date: TUESDAY },
+        { db: app.db, now: () => late, moving: moved },
+      );
+      if (!result.ok) throw new Error(result.reason);
+      return result.slots.map((s) => s.toISOString());
+    };
+    expect(await at(moving)).toContain("2027-01-05T15:00:00.000Z");
+    expect(await at({ ...moving!, keepsStartsAt: undefined })).not.toContain("2027-01-05T15:00:00.000Z");
+  });
+
+  it("can cancel when the approval commits while the cancel waits for it", async () => {
+    const booking = await book();
+    let cancelling: ReturnType<typeof cancelBooking>;
+    await owner.transaction(async (tx) => {
+      await tx.select().from(appointments).where(eq(appointments.id, booking.appointmentId)).for("update");
+      await tx
+        .insert(timeOff)
+        .values({ barberId: ana, startsAt: new Date(AT_10), endsAt: new Date(AT_11), status: "approved" });
+      const input = { token: booking.manageToken, currentStartsAt: AT_10, currentBarberId: ana };
+      cancelling = cancelBooking(input, deps(HOUR_BEFORE));
+      // Commit only once the cancel is waiting for the row.
+      await expect
+        .poll(async () => {
+          const { rows } = await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'");
+          return rows.length;
+        })
+        .toBeGreaterThan(0);
+    });
+    expect(await cancelling!).toEqual({ ok: true });
+  });
+
+  it("is offered someone else if the barber was taken before the email left", async () => {
+    await book();
+    await anaAway();
+    await book(AT_10, ben);
+    const s = sender();
+    await deliverPending(s);
+    const away = s.sent.find((e) => e.subject.startsWith("Your barber is away"))!;
+    expect(away.subject).toContain("Cam is free");
+    expect((await emailRows()).find((e) => e.kind === "barber_unavailable")?.proposedBarberId).toBe(cam);
   });
 
   it("can cancel inside 2 hours, but not once it has started", async () => {
@@ -347,7 +405,12 @@ describe("the owner's move", () => {
     const booking = await book();
     await book(AT_10, cam);
     await anaAway();
-    const input = { appointmentId: booking.appointmentId, barberId: ben };
+    const input = {
+      appointmentId: booking.appointmentId,
+      barberId: ben,
+      currentStartsAt: AT_10,
+      currentBarberId: ana,
+    };
     expect(await reassignBooking(input, anaStaff, deps())).toMatchObject({ reason: "forbidden" });
     expect(await reassignBooking({ ...input, barberId: cam }, boss, deps())).toMatchObject({ reason: "taken" });
     expect(await reassignBooking(input, boss, deps(HOUR_BEFORE))).toEqual({ ok: true });
@@ -359,11 +422,38 @@ describe("the owner's move", () => {
     expect(moved.text).not.toContain("That time is free again");
   });
 
+  const move = (appointmentId: string, over: Record<string, unknown> = {}) => ({
+    appointmentId,
+    barberId: ben,
+    currentStartsAt: AT_10,
+    currentBarberId: ana,
+    ...over,
+  });
+
   it("is only for a booking that needs a new barber", async () => {
     const booking = await book();
-    expect(await reassignBooking({ appointmentId: booking.appointmentId, barberId: ben }, boss, deps())).toMatchObject(
-      { reason: "not_needed" },
-    );
+    expect(await reassignBooking(move(booking.appointmentId), boss, deps())).toMatchObject({
+      reason: "not_needed",
+    });
+  });
+
+  it("refuses a booking that changed since the screen showed it", async () => {
+    const booking = await book(AT_11);
+    await anaAway();
+    expect(await reassignBooking(move(booking.appointmentId), boss, deps())).toMatchObject({
+      reason: "not_needed",
+    });
+    expect(await appointment(booking.appointmentId)).toMatchObject({ barberId: ana });
+  });
+
+  it("refuses a walk-in, which has no customer to tell", async () => {
+    await anaAway();
+    const walkIn = { barberId: ana, serviceId, time: "10:00", submissionId: randomUUID(), confirmed: true };
+    const added = await addWalkIn(walkIn, anaStaff, deps(HOUR_BEFORE));
+    if (!added.ok) throw new Error(added.reason);
+    expect(await reassignBooking(move(added.id), boss, deps(HOUR_BEFORE))).toMatchObject({
+      reason: "not_needed",
+    });
   });
 });
 
@@ -394,6 +484,17 @@ describe("walk-ins", () => {
       // The walk-in in the way, for the message.
       busy: { startsAt: new Date("2027-01-05T15:05:00Z"), endsAt: new Date("2027-01-05T15:35:00Z") },
     });
+  });
+
+  it("says so when a retry has other details, and adds nothing", async () => {
+    const input = walkIn();
+    await addWalkIn(input, anaStaff, deps(HOUR_BEFORE));
+    expect(await addWalkIn({ ...input, time: "11:00" }, anaStaff, deps(HOUR_BEFORE))).toEqual({
+      ok: false,
+      reason: "already_added",
+      saved: { startsAt: new Date("2027-01-05T15:05:00Z"), endsAt: new Date("2027-01-05T15:35:00Z") },
+    });
+    expect(await owner.select().from(appointments)).toHaveLength(1);
   });
 
   it("asks first outside working hours or during time off", async () => {

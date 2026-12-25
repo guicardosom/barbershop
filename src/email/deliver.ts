@@ -6,6 +6,7 @@ import { shopDay } from "../booking/availability";
 import { CHANGE_CUTOFF_HOURS } from "../booking/config";
 import { manageToken } from "../booking/manage-token";
 import { inApprovedTimeOff, type Db } from "../booking/queries";
+import { findReplacements } from "../booking/replacement";
 import { appointments, barbers, customers, emails, services, timeOff, user } from "../db/schema";
 import { renderEmail, renderTimeOffRequest } from "./render";
 import type { Send, SendOutcome } from "./resend";
@@ -134,6 +135,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
     .select({
       unavailable: inApprovedTimeOff,
       barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
       status: appointments.status,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
@@ -178,12 +180,22 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
   }
 
   const sameDay = shopDay(now).start.getTime() === shopDay(row.startsAt).start.getTime();
+  let proposedBarberId = claimed.proposedBarberId;
+  // Before the first try, check the offer still stands. A retry must be the same
+  // email under the same key, so it keeps what was offered.
+  if (claimed.kind === "barber_unavailable" && claimed.attempts === 1) {
+    const free = await findReplacements(db, { ...row, id: appointmentId }, now);
+    if (!free.some((b) => b.id === proposedBarberId)) {
+      proposedBarberId = free[0]?.id ?? null;
+      await db.update(emails).set({ proposedBarberId }).where(eq(emails.id, id));
+    }
+  }
   let proposedName: string | undefined;
-  if (claimed.proposedBarberId) {
+  if (proposedBarberId) {
     const [barber] = await db
       .select({ name: barbers.name })
       .from(barbers)
-      .where(eq(barbers.id, claimed.proposedBarberId));
+      .where(eq(barbers.id, proposedBarberId));
     proposedName = barber?.name;
   }
 

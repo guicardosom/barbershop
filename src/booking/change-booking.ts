@@ -107,6 +107,8 @@ export async function movingBooking(db: Db, rawToken: string | null) {
     appointmentId: found.id,
     serviceId: found.serviceId,
     durationMinutes: minutesOf(found),
+    // Its barber will be away: its own time stays on offer (D-96).
+    keepsStartsAt: found.unavailable ? found.startsAt : undefined,
   };
 }
 

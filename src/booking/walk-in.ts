@@ -27,6 +27,8 @@ import { retryDeadlock, safeError } from "./transaction";
 export type WalkInResult =
   | { ok: true; id: string }
   | { ok: false; reason: "invalid_input" | "forbidden" | "unavailable" }
+  /** This form already added a walk-in, with other details than it has now. */
+  | { ok: false; reason: "already_added"; saved: { startsAt: Date; endsAt: Date } }
   /** Another appointment is in the way: `busy`, when it could be read. */
   | { ok: false; reason: "taken"; busy?: { startsAt: Date; endsAt: Date } }
   | {
@@ -61,9 +63,18 @@ export async function addWalkIn(
           }
           const first = await findBySubmission(tx, input.submissionId);
           if (first) {
-            return first.barberId === barberId
+            if (first.barberId !== barberId) return { ok: false, reason: "invalid_input" };
+            const same =
+              first.serviceId === input.serviceId &&
+              first.startsAt.getTime() === startsAt.getTime() &&
+              first.walkInName === (input.name ?? null);
+            return same
               ? { ok: true, id: first.id }
-              : { ok: false, reason: "invalid_input" };
+              : {
+                  ok: false,
+                  reason: "already_added",
+                  saved: { startsAt: first.startsAt, endsAt: first.endsAt },
+                };
           }
           const service = await getActiveService(tx, input.serviceId);
           if (!service) return { ok: false, reason: "unavailable" };

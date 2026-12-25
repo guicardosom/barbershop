@@ -94,6 +94,11 @@ export function WalkInForm({
               : `${barberName} already has an appointment then. `}
             Pick another time.
           </Alert>
+        ) : result.reason === "already_added" ? (
+          <Alert tone="warning" role="alert" title="This walk-in was already added">
+            It is saved from {formatTime(result.saved.startsAt)} to {formatTime(result.saved.endsAt)}, without
+            your later changes. Check the day view.
+          </Alert>
         ) : result.reason === "confirm" ? (
           <Alert
             tone="warning"
@@ -125,7 +130,15 @@ export function WalkInForm({
           </Alert>
         )}
       </div>
-      <form ref={form} method="post" noValidate onSubmit={submit} className="flex flex-col gap-5">
+      <form
+        ref={form}
+        method="post"
+        noValidate
+        onSubmit={submit}
+        // A warning, and its "Save anyway", belong to what was in the form.
+        onChange={() => setResult(null)}
+        className="flex flex-col gap-5"
+      >
         <fieldset aria-describedby={errors.service ? "service-error" : undefined}>
           <legend className="font-semibold">Service</legend>
           <div className="mt-2 flex flex-col gap-3">

@@ -6,7 +6,7 @@
 // service is free then. Nothing here logs.
 import { DateTime } from "luxon";
 import { z } from "zod";
-import { freeSlots, shopDay } from "./availability";
+import { freeSlots, isSlotFree, shopDay } from "./availability";
 import { SHOP_ZONE } from "./config";
 import {
   barberDay,
@@ -36,7 +36,13 @@ export type SlotsDeps = {
    * The booking being rescheduled: it does not block its own new time, and it
    * keeps its booked length even if the service's length has changed since.
    */
-  moving?: { appointmentId: string; serviceId: string; durationMinutes: number };
+  moving?: {
+    appointmentId: string;
+    serviceId: string;
+    durationMinutes: number;
+    /** Offered if free, even inside the booking window. */
+    keepsStartsAt?: Date;
+  };
 };
 
 export async function listSlots(raw: unknown, deps: SlotsDeps): Promise<SlotsResult> {
@@ -69,14 +75,25 @@ export async function listSlots(raw: unknown, deps: SlotsDeps): Promise<SlotsRes
   const perBarber = await Promise.all(
     barberIds.map(async (id) => {
       const busy = await barberDay(db, id, day, moving?.appointmentId);
-      return freeSlots({
+      const input = {
         date,
         hours: busy.hours,
         timeOff: busy.timeOff,
         appointments: busy.appointments,
         durationMinutes: moving?.durationMinutes ?? service.durationMinutes,
         now,
-      });
+      };
+      const slots = freeSlots(input);
+      const keeps = moving?.keepsStartsAt;
+      if (
+        keeps &&
+        keeps > now &&
+        shopDay(keeps).date === date &&
+        isSlotFree({ ...input, startsAt: keeps, enforceWindow: false })
+      ) {
+        slots.push(keeps);
+      }
+      return slots;
     }),
   );
 

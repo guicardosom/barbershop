@@ -23,6 +23,18 @@ export function DayList({ day, owner, nowIso }: { day: Day; owner: boolean; nowI
   const alertBox = useFocusOn<HTMLDivElement>(problem);
   const now = new Date(nowIso);
 
+  // Done and No-show appear when a visit starts: ask the server again then.
+  // By the server's clock, and today only, so the wait is never too long for a timer.
+  const nextStart =
+    day.date === day.today
+      ? day.appointments.find((a) => a.status === "booked" && a.startsAt > now)?.startsAt.getTime()
+      : undefined;
+  useEffect(() => {
+    if (nextStart === undefined) return;
+    const timer = setTimeout(() => router.refresh(), nextStart - Date.parse(nowIso) + 1000);
+    return () => clearTimeout(timer);
+  }, [nextStart, nowIso, router]);
+
   // The button that was pressed goes away, so focus moves to its card.
   const cards = useRef(new Map<string, HTMLLIElement>());
   useEffect(() => {

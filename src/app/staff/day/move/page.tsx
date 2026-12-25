@@ -33,6 +33,7 @@ async function Move({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <MoveForm
       appointmentId={appointment.id}
+      current={{ startsAt: appointment.startsAt.toISOString(), barberId: day.barberId }}
       to={to}
       back={dayHref(day.barberId, day.date)}
       rows={[

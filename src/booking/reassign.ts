@@ -33,7 +33,7 @@ export async function reassignBooking(
   const parsed = reassignInput.safeParse(raw);
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
   if (staff.role !== "owner") return { ok: false, reason: "forbidden" };
-  const { appointmentId: id, barberId } = parsed.data;
+  const { appointmentId: id, barberId, currentStartsAt, currentBarberId } = parsed.data;
 
   try {
     const { result, emailId } = await retryDeadlock(
@@ -45,13 +45,19 @@ export async function reassignBooking(
             });
             const found = await findAppointment(tx, id);
             if (!found) return refuse("not_found");
+            // A walk-in has no customer to tell.
+            if (found.source !== "online") return refuse("not_needed");
+            const sameTime = (at: Date) => at.getTime() === currentStartsAt.getTime();
             // A double tap or a retry.
-            if (found.barberId === barberId && found.status === "booked") return { result: { ok: true } };
+            if (found.barberId === barberId && found.status === "booked" && sameTime(found.startsAt)) {
+              return { result: { ok: true } };
+            }
             const offers = await lockBarber(tx, barberId, found.serviceId);
             const current = await findAppointment(tx, id, true);
             const now = deps.now();
             if (
-              current.barberId !== found.barberId ||
+              current.barberId !== currentBarberId ||
+              !sameTime(current.startsAt) ||
               current.status !== "booked" ||
               current.startsAt <= now ||
               !current.unavailable
