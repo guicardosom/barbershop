@@ -163,8 +163,10 @@ describe("a time off request", () => {
 
     const s = sender();
     await deliverPending(s);
-    expect(s.sent).toMatchObject([{ to: "boss@example.com", subject: "Ana asked for time off" }]);
-    expect(s.sent[0].text).toContain("https://shop.example/staff/time-off");
+    expect(s.sent).toMatchObject([{ to: "boss@example.com", subject: "Time off request: Ana, January 5" }]);
+    // The link opens that request.
+    const [saved] = await owner.select().from(timeOff);
+    expect(s.sent[0].text).toContain(`https://shop.example/staff/time-off/${saved.id}`);
     expect(s.sent[0].text).not.toContain("Away");
   });
 
@@ -224,7 +226,7 @@ describe("approving time off", () => {
 
     const s = sender();
     await deliverPending(s);
-    const away = s.sent.find((e) => e.subject === "Ana is not available on Tuesday, January 5")!;
+    const away = s.sent.find((e) => e.subject === "Your barber is away: Ben is free at the same time")!;
     expect(away.text).toContain("Ben is free at the same time.");
     expect(away.text).toContain("/book/manage/");
   });
@@ -261,7 +263,7 @@ describe("approving time off", () => {
     expect(affected).toMatchObject([{ replacement: null }]);
     const s = sender();
     await deliverPending(s);
-    expect(s.sent.map((e) => e.text).join()).toContain("Nobody else is free at that time.");
+    expect(s.sent.map((e) => e.text).join()).toContain("no other barber is free at that time");
   });
 
   it("never both approves unseen and takes a booking made at the same moment", async () => {
@@ -386,7 +388,12 @@ describe("walk-ins", () => {
       { source: "walk_in", walkInName: "Lee", priceCents: 3500, startsAt: new Date("2027-01-05T15:05:00Z") },
     ]);
     expect((await slotsOfAna()).map((s) => s.toISOString())).not.toContain("2027-01-05T15:00:00.000Z");
-    expect(await addWalkIn(walkIn({ time: "10:30" }), anaStaff, d)).toEqual({ ok: false, reason: "taken" });
+    expect(await addWalkIn(walkIn({ time: "10:30" }), anaStaff, d)).toEqual({
+      ok: false,
+      reason: "taken",
+      // The walk-in in the way, for the message.
+      busy: { startsAt: new Date("2027-01-05T15:05:00Z"), endsAt: new Date("2027-01-05T15:35:00Z") },
+    });
   });
 
   it("asks first outside working hours or during time off", async () => {
@@ -395,7 +402,7 @@ describe("walk-ins", () => {
       ok: false,
       reason: "confirm",
       outsideHours: true,
-      timeOff: false,
+      timeOff: null,
     });
     expect(await addWalkIn({ ...late, confirmed: true }, anaStaff, deps())).toMatchObject({ ok: true });
   });

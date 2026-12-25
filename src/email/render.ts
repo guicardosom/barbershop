@@ -6,8 +6,10 @@
 // send someone else's words from the shop (docs/decisions.md, D-80).
 import { CHANGE_CUTOFF_HOURS } from "../booking/config";
 import {
+  describeTimeOff,
   formatDayHeadingAt,
   formatPrice,
+  formatShortRange,
   formatTime,
   formatTimeRange,
 } from "../booking/display";
@@ -72,16 +74,18 @@ function wording(details: EmailDetails): {
         intro: "Here are the new details of your appointment.",
       };
     case "barber_unavailable": {
-      const offer = details.proposedName
-        ? `${details.proposedName} is free at the same time.`
-        : "Nobody else is free at that time.";
+      const { proposedName } = details;
       return {
-        subject: `${barberName} is not available on ${day}`,
-        preview: `${offer} Your booking is not cancelled.`,
-        heading: `${barberName} is not available`,
-        intro: details.proposedName
-          ? `${barberName} will not be available for your appointment. ${offer} Open your booking to accept ${details.proposedName}, or pick another barber or time.`
-          : `${barberName} will not be available for your appointment. ${offer} Open your booking to pick another time.`,
+        subject: proposedName
+          ? `Your barber is away: ${proposedName} is free at the same time`
+          : "Your barber is away: please pick another time",
+        preview: proposedName
+          ? "Your booking has not changed yet."
+          : "No one else is free at your time.",
+        heading: "Your barber is away",
+        intro: proposedName
+          ? `${barberName} can't do your appointment. ${proposedName} is free at the same time. Open your booking to accept, choose another barber or time, or cancel.`
+          : `${barberName} can't do your appointment, and no other barber is free at that time. Open your booking to pick another time, or cancel.`,
       };
     }
     case "cancelled":
@@ -149,9 +153,13 @@ export function renderEmail(details: EmailDetails): EmailContent {
   const { kind, startsAt, endsAt, url, previous } = details;
   const { subject, preview, heading, intro } = wording(details);
   const cancelled = kind === "cancelled";
+  const unavailable = kind === "barber_unavailable";
   const rows: [string, string][] = [
     ["Service", `${details.serviceName} · ${Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000)} min`],
-    ["Barber", details.barberName],
+    ["Barber", unavailable ? `${details.barberName} (away)` : details.barberName],
+    ...(unavailable && details.proposedName
+      ? [["Offered", `${details.proposedName}, same time`] as [string, string]]
+      : []),
     ["Date", formatDayHeadingAt(startsAt)],
     ["Time", `${formatTimeRange(startsAt, endsAt)} (Toronto time)`],
     ["Price", `${formatPrice(details.priceCents)}${cancelled ? "" : ". Pay in the shop."}`],
@@ -164,13 +172,13 @@ export function renderEmail(details: EmailDetails): EmailContent {
         new Date(previous.startsAt.getTime() + (endsAt.getTime() - startsAt.getTime())),
       )}.${previous.startsAt.getTime() === startsAt.getTime() ? "" : " That time is free again."}`
     : null;
-  const unavailable = kind === "barber_unavailable";
-  const action = cancelled ? "Book again" : unavailable ? "Open your booking" : "Change or cancel";
+  const action = cancelled ? "Book again" : unavailable ? "Open my booking" : "Change or cancel";
   const cutoff = new Date(startsAt.getTime() - CHANGE_CUTOFF_HOURS * 3_600_000);
   const note = cancelled
     ? null
     : unavailable
-    ? `Your booking is not cancelled. You can change or cancel it online until it starts, or call the shop at ${SHOP.phone}.`
+    ? // No cut-off: the shop caused the change (D-96).
+      `Your booking has not changed yet. You can change or cancel online until ${formatDayHeadingAt(startsAt)} at ${formatTime(startsAt)} (Toronto time).`
     : details.changesClosed
       ? `Online changes are closed for this appointment. To change or cancel, call the shop at ${SHOP.phone}.`
       : `You can change or cancel online until ${formatDayHeadingAt(cutoff)} at ${formatTime(cutoff)} (Toronto time). Keep this email: the button is the way back to your booking.`;
@@ -212,22 +220,24 @@ export function renderTimeOffRequest(request: {
   url: string;
 }): EmailContent {
   const { barberName, startsAt, endsAt, url } = request;
-  const when = (instant: Date) => `${formatDayHeadingAt(instant)} at ${formatTime(instant)}`;
-  const subject = `${barberName} asked for time off`;
-  const heading = "A time off request";
-  const intro = `${barberName} asked for time off. Nothing changes until you approve it.`;
+  const range = describeTimeOff(startsAt, endsAt);
+  const subject = `Time off request: ${barberName}, ${formatShortRange(startsAt, endsAt)}`;
+  const preview = `${barberName} asked for time off.`;
+  const heading = "Time off request";
+  const intro = `${preview} Open the request to see the bookings it affects, then approve or refuse.`;
   const rows: [string, string][] = [
     ["Barber", barberName],
-    ["From", when(startsAt)],
-    ["Until", `${when(endsAt)} (Toronto time)`],
+    ["From", range.from],
+    ["To", range.to],
+    ["Time", range.time],
   ];
-  const action = "Review the request";
+  const action = "Review request";
   const footer = `${SHOP.name} is a demo. The shop is not real.`;
   const text = [heading, "", intro, "", ...rows.map(([l, v]) => `${l}: ${v}`), "", `${action}: ${url}`, "", footer].join("\n");
   const html = `<!doctype html>
 <html lang="en">
 <body style="margin:0;padding:16px;background:${CREAM};color:${INK};font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5">
-<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(intro)}</div>
+<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preview)}</div>
 ${frame({ heading, intro, rows, moved: null, action, url, note: null, footer })}
 </body>
 </html>`;

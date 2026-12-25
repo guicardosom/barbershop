@@ -125,7 +125,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
       .from(user)
       .where(eq(user.id, claimed.recipientUserId!));
     if (!request || !owner || request.status !== "pending" || request.endsAt <= now) return skip();
-    const content = renderTimeOffRequest({ ...request, url: `${deps.baseUrl}/staff/time-off` });
+    const content = renderTimeOffRequest({ ...request, url: `${deps.baseUrl}/staff/time-off/${claimed.timeOffId}` });
     return record(await deps.send({ ...content, to: owner.email, idempotencyKey: key }));
   }
 

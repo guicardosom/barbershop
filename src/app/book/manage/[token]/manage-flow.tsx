@@ -52,9 +52,12 @@ type Props = {
 
 export function ManageFlow({ token, booking, nowIso }: Props) {
   const search = useSearchParams();
-  const currentBarber = booking.barbers.some((b) => b.id === booking.barberId)
-    ? booking.barberId
-    : "any";
+  // A barber who is away is not the starting choice: the offered one is.
+  const currentBarber = booking.barberUnavailable
+    ? (booking.offer?.id ?? "any")
+    : booking.barbers.some((b) => b.id === booking.barberId)
+      ? booking.barberId
+      : "any";
 
   const [barberId, setBarberId] = useState(currentBarber);
   const [date, setDate] = useState<string | null>(null);
@@ -66,6 +69,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [sending, setSending] = useState(false);
   const [moved, setMoved] = useState(false);
+  const [offerTaken, setOfferTaken] = useState(false);
 
   // What the URL asks for, limited to what this booking allows.
   const asked = VIEWS.find((v) => v === search.get("view")) ?? "overview";
@@ -153,8 +157,14 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
     else setProblem({ reason: result.reason === "too_late" || result.reason === "changed" ? result.reason : "error" });
   }
 
-  async function reschedule() {
-    if (!startsAt) return;
+  /** `offered` accepts the barber offered for the same time, from the first screen. */
+  async function reschedule(offered?: string) {
+    const to = offered
+      ? { barberId: offered, startsAt: booking.startsAt }
+      : startsAt
+        ? { barberId, startsAt }
+        : null;
+    if (!to) return;
     setSending(true);
     setProblem(null);
     let result;
@@ -163,8 +173,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
         token,
         currentStartsAt: booking.startsAt,
         currentBarberId: booking.barberId,
-        barberId,
-        startsAt,
+        ...to,
       });
     } catch {
       result = { ok: false, reason: "error" } as const;
@@ -174,6 +183,12 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
       setMoved(true);
       setOutcome({ kind: "rescheduled", booking: { ...booking, ...result.moved }, previous: booking });
     } else if (result.reason === "slot_taken" || result.reason === "time_not_offered") {
+      if (offered) {
+        setOfferTaken(true);
+        // Choosing again starts from anyone who is free.
+        setBarberId("any");
+        return;
+      }
       // Back to the times, with fresh ones. The chosen time stays in `startsAt`
       // for the message; the list no longer offers it.
       setRefreshKey((n) => n + 1);
@@ -203,7 +218,9 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
         <BookingDetails booking={next} />
         <Note>
           <strong>Previously:</strong> {previous.barberName}, {formatDayHeadingAt(before)},{" "}
-          {formatTime(before)} – {formatTime(new Date(previous.endsAt))}. That time is free again.
+          {formatTime(before)} – {formatTime(new Date(previous.endsAt))}.
+          {/* A change of barber alone frees no time worth mentioning. */}
+          {previous.startsAt === next.startsAt ? "" : " That time is free again."}
         </Note>
         <Note>
           <strong>Save this page.</strong> You can change or cancel online until{" "}
@@ -341,7 +358,13 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
         refreshKey={refreshKey}
         requestHeaders={{ "x-manage-token": token }}
         // Choosing the time the booking already has would change nothing.
-        hiddenStart={barberId === booking.barberId || barberId === "any" ? booking.startsAt : undefined}
+        // A barber who is away has no times to hide, and the same time with
+        // someone else is exactly what may be wanted.
+        hiddenStart={
+          !booking.barberUnavailable && (barberId === booking.barberId || barberId === "any")
+            ? booking.startsAt
+            : undefined
+        }
         onContinue={() => go("review")}
         bar={
           <>
@@ -413,10 +436,24 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
             </Button>
           )}
           <Button variant="secondary" disabled={sending} onClick={() => go("overview")}>
-            Keep current time
+            {booking.barberUnavailable ? "Back to your booking" : "Keep current time"}
           </Button>
         </Actions>
       </StepFrame>
+    );
+  }
+
+  if (booking.barberUnavailable) {
+    return (
+      <BarberAway
+        booking={booking}
+        headingRef={headingRef}
+        problem={problem}
+        taken={offerTaken}
+        sending={sending}
+        onAccept={(offered) => void reschedule(offered)}
+        onView={go}
+      />
     );
   }
 
@@ -502,6 +539,99 @@ function Overview({
           <ShopBox />
         </>
       )}
+    </Screen>
+  );
+}
+
+/** The booked barber will be away (docs/design/07-manage-barber-unavailable-*). */
+function BarberAway({
+  booking,
+  headingRef,
+  problem,
+  taken,
+  sending,
+  onAccept,
+  onView,
+}: {
+  booking: ManagedBooking;
+  headingRef: React.Ref<HTMLHeadingElement>;
+  problem: Problem | null;
+  taken: boolean;
+  sending: boolean;
+  onAccept: (barberId: string) => void;
+  onView: (view: View) => void;
+}) {
+  const start = new Date(booking.startsAt);
+  const end = new Date(booking.endsAt);
+  const away = booking.barberName;
+  const offer = taken ? null : booking.offer;
+  const canMove = booking.state === "open";
+  const stale = problem?.reason === "changed" || problem?.reason === "too_late";
+  const choose = booking.offer ? "Choose another barber or time" : "Choose another time";
+
+  return (
+    <Screen>
+      <Heading headingRef={headingRef}>Your barber is away</Heading>
+      {problem ? (
+        <ProblemAlert problem={problem} button={`Accept ${booking.offer?.name ?? ""}`} />
+      ) : taken && booking.offer ? (
+        <Alert tone="warning" role="alert" title="That offer was just taken">
+          {booking.offer.name} is no longer free at {formatTime(start)}. Your booking has not changed.
+          Choose another barber or time, or cancel.
+        </Alert>
+      ) : offer ? (
+        <Alert tone="warning" title={`${away} is away at your appointment time`}>
+          Your booking has not changed yet. {offer.name} is free at the same time.
+        </Alert>
+      ) : (
+        <Alert tone="warning" title={`${away} is away, and no one else is free`}>
+          Your booking has not changed yet. No other barber is free at {formatTime(start)}.
+        </Alert>
+      )}
+      <BookingDetails booking={{ ...booking, barberName: `${away} (away)`, customerName: null }} />
+      {offer ? (
+        <MoveBox
+          label="Offered"
+          title={`${booking.serviceName} · ${offer.name}`}
+          startsAt={start}
+          endsAt={end}
+          chosen
+        />
+      ) : null}
+      <Note>
+        You can change or cancel online until {formatDayHeadingAt(start)} at {formatTime(start)}{" "}
+        (Toronto time).
+      </Note>
+      <div className="flex flex-col gap-3">
+        {stale ? (
+          <Button onClick={() => window.location.assign(window.location.pathname)}>Reload page</Button>
+        ) : (
+          <>
+            {offer && canMove ? (
+              <Button disabled={sending} onClick={() => onAccept(offer.id)}>
+                {sending ? "Moving your booking…" : `Accept ${offer.name}`}
+              </Button>
+            ) : null}
+            {canMove ? (
+              <Button
+                variant={offer ? "secondary" : "primary"}
+                disabled={sending}
+                onClick={() => onView("barber")}
+              >
+                {choose}
+              </Button>
+            ) : (
+              <a href={SHOP.phoneHref} className={buttonClass("primary")}>
+                <PhoneIcon className="size-5" />
+                Call {SHOP.phone}
+              </a>
+            )}
+          </>
+        )}
+        <Button variant="secondary" disabled={sending || stale} onClick={() => onView("cancel")}>
+          Cancel booking
+        </Button>
+      </div>
     </Screen>
   );
 }

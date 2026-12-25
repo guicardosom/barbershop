@@ -27,9 +27,15 @@ import { retryDeadlock, safeError } from "./transaction";
 export type WalkInResult =
   | { ok: true; id: string }
   | { ok: false; reason: "invalid_input" | "forbidden" | "unavailable" }
-  /** Another appointment is in the way. */
-  | { ok: false; reason: "taken" }
-  | { ok: false; reason: "confirm"; outsideHours: boolean; timeOff: boolean };
+  /** Another appointment is in the way: `busy`, when it could be read. */
+  | { ok: false; reason: "taken"; busy?: { startsAt: Date; endsAt: Date } }
+  | {
+      ok: false;
+      reason: "confirm";
+      outsideHours: boolean;
+      /** The approved time off it falls in, if any. */
+      timeOff: { startsAt: Date; endsAt: Date } | null;
+    };
 
 export async function addWalkIn(
   raw: unknown,
@@ -66,9 +72,10 @@ export async function addWalkIn(
           const day = await barberDay(tx, barberId, shopDay(startsAt));
           const overlaps = (busy: { startsAt: Date; endsAt: Date }) =>
             startsAt < busy.endsAt && busy.startsAt < endsAt;
-          if (day.appointments.some(overlaps)) return { ok: false, reason: "taken" };
+          const busy = day.appointments.find(overlaps);
+          if (busy) return { ok: false, reason: "taken", busy };
           const outsideHours = !withinHours(day.hours, startsAt, endsAt);
-          const timeOff = day.timeOff.some(overlaps);
+          const timeOff = day.timeOff.find(overlaps) ?? null;
           if ((outsideHours || timeOff) && !input.confirmed) {
             return { ok: false, reason: "confirm", outsideHours, timeOff };
           }

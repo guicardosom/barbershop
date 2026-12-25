@@ -376,3 +376,24 @@ export async function listPendingRequests(db: Db, now: Date) {
     .where(and(eq(timeOff.status, "pending"), gt(timeOff.endsAt, now)))
     .orderBy(asc(timeOff.startsAt));
 }
+
+/** Every barber's approved time off that has not ended, soonest first. */
+export async function listApprovedTimeOff(db: Db, now: Date) {
+  return db
+    .select(listed)
+    .from(timeOff)
+    .innerJoin(barbers, eq(barbers.id, timeOff.barberId))
+    .where(and(eq(timeOff.status, "approved"), gt(timeOff.endsAt, now)))
+    .orderBy(asc(timeOff.startsAt));
+}
+
+/** One request, for the owner's review page. */
+export async function getTimeOff(db: Db, id: string) {
+  if (!timeOffId.safeParse({ timeOffId: id }).success) return undefined;
+  const [row] = await db
+    .select(listed)
+    .from(timeOff)
+    .innerJoin(barbers, eq(barbers.id, timeOff.barberId))
+    .where(eq(timeOff.id, id));
+  return row;
+}

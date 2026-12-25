@@ -258,3 +258,18 @@ export async function findByManageTokenHash(db: Executor, tokenHash: string, loc
   const [row] = await (lock ? query.for("update") : query);
   return row;
 }
+
+/** The active services one barber does, in the order customers see them. */
+export async function listServicesOfBarber(db: Executor, barberId: string) {
+  return db
+    .select({
+      id: services.id,
+      name: services.name,
+      durationMinutes: services.durationMinutes,
+      priceCents: services.priceCents,
+    })
+    .from(barberServices)
+    .innerJoin(services, eq(services.id, barberServices.serviceId))
+    .where(and(eq(barberServices.barberId, barberId), eq(services.active, true)))
+    .orderBy(asc(services.sortOrder), asc(services.name));
+}
