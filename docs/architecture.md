@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 22, 2026 (through step 5)
+Last updated: Dec 24, 2026 (through the step 6 backend)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Steps 6 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Step 6 has its server side (`src/auth/`) but no screens yet. Steps 7 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,8 @@ src/
   db/            Schema, seed, the pooled connection, test guards
   booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
   email/         The email queue, rendering and sending
-  lib/           Rate limit, client address, Turnstile check, health, logging, shop details and hours
+  auth/          Staff login, roles and accounts
+  lib/           Rate limit, client address, Turnstile check, health, logging, base URL, shop details and hours
   app/
     page.tsx     Home page, with shop-status.tsx and barber-tools.tsx
     api/slots/   GET route: free start times for one day
@@ -55,7 +56,7 @@ src/
     book/        The booking screens (one route) and the server action
     book/confirmed/[token]/   The private confirmation page
   components/    Header and small UI parts
-drizzle/         SQL migrations 0000 to 0007
+drizzle/         SQL migrations 0000 to 0008
 e2e/             Playwright tests and their support code
 docs/            Plan, deploy, testing, brand, this file, design images
 ```
@@ -64,8 +65,8 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 
 ## Data (`src/db/`)
 
-- `schema.ts`: nine tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`, `emails`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
-- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005` and `0006` are generated and carry hand-added grants.
+- `schema.ts`: thirteen tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`, `emails`, and Better Auth's `user`, `session`, `account`, `verification`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
+- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005`, `0006` and `0008` are generated and carry hand-added grants; `0008` also adds the triggers that protect owners (D-88).
 - `index.ts`: a Drizzle client over one small `pg` pool, reused across hot reloads in development.
 - `seed.ts`: upserts the shop's reference data with fixed ids, so it can be run again.
 - `test-db.ts`, `test-db-guard.ts`, `db-target.ts`: keep tests on a local database and show which Neon host a migration would change.
@@ -119,8 +120,25 @@ Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and requ
 
 An email's life (D-79): the change queues it in its own transaction, `after()` tries it once when the response has gone, and `/api/cron/emails` (scheduled in `vercel.json`) queues reminders and then sends everything still pending.
 
+## Staff (`src/auth/`)
+
+Why: D-86 to D-90. No screen or route calls this yet.
+
+| File | Role |
+|------|------|
+| `auth.ts` | The Better Auth setup, created on first use |
+| `staff.ts` | `getStaff` (session, role, linked barber) and `scheduleBarberId`, whose schedule may be seen |
+| `require.ts` | `requireStaff` and `requireOwner`, for pages and server actions |
+| `sign-in.ts` | Validate, rate limit, sign in |
+| `password.ts` | Change your own password |
+| `accounts.ts` | Create, reset and delete logins, and list them |
+| `create-owner.ts` | The `pnpm staff:owner` script |
+
+A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then calls `auth.api.signInEmail`, which writes a `session` row and sets the cookie. Each later request reads the session and the role again.
+
 ## Other code (`src/lib/`)
 
+- `base-url.ts`: the app's own address, for email links and the login cookie.
 - `rate-limit.ts`: fixed-window counters in `rate_limits`, one upsert per attempt (D-45).
 - `client-address.ts`: the client address as a keyed hash (D-46).
 - `turnstile.ts`: the server-side Cloudflare check (D-47).

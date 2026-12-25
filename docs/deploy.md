@@ -288,6 +288,23 @@ Emails go through Resend. Create an account at https://resend.com and an API key
 
 Leave open and click tracking off (the default): tracking would rewrite the private link.
 
+## 9. Staff login
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `BETTER_AUTH_SECRET` | Vercel (**Sensitive**), `.env.local` | At least 32 random characters. Its own value for Production |
+
+Create it with the command in `.env.example`. Changing it signs every staff member out.
+
+The owner's account is made once per database, after migration `0008_staff_login` is applied, with that database's **direct owner** string in `DATABASE_URL_UNPOOLED` (for `production`, set it as in [Running a migration by hand](#running-a-migration-by-hand) and remove it afterwards):
+
+```powershell
+pnpm db:target
+pnpm staff:owner
+```
+
+It shows the host, asks for the email and name, and prints the password once. Sign in and change it. If it is forgotten, run `pnpm staff:owner --reset`. Barber logins are made by the owner in the app.
+
 ## Troubleshooting
 
 - **`/api/health` returns 503:** the app cannot reach the database. Check that `DATABASE_URL` is set for the environment you are visiting, that it is the pooled string, and that it has no extra quotes or spaces. Then redeploy.

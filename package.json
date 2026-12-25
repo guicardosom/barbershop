@@ -14,6 +14,7 @@
         "test:e2e": "node --env-file-if-exists=.env.test node_modules/@playwright/test/cli.js test",
         "db:generate": "node --env-file=.env.local node_modules/drizzle-kit/bin.cjs generate",
         "db:migrate": "node --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
+        "staff:owner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/auth/create-owner.ts",
         "db:target": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local src/db/check-db-target.ts",
         "db:app-login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/db/create-app-login.ts",
         "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local src/db/seed.ts"
@@ -21,6 +22,7 @@
     "dependencies": {
         "@neon/config": "^1.16.0",
         "@neon/env": "^2.1.27",
+        "better-auth": "^1.7.32",
         "drizzle-orm": "^0.45.4",
         "luxon": "^3.7.2",
         "next": "16.5.2",

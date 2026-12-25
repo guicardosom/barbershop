@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: Dec 22, 2026 (through the step 5 backend)
+Last updated: Dec 24, 2026 (through the step 6 backend)
 
 Every decision made for this project, with why it was made and what it costs. `docs/plan.md` says what to build and in what order, `docs/architecture.md` shows how the code is laid out, and this file says why it is that way.
 
@@ -39,7 +39,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-14 | Neon | 1 | Active |
 | D-15 | Drizzle ORM | 1 | Active |
 | D-16 | node-postgres (`pg`) | 1 | Active |
-| D-17 | Better Auth | 6 | Active (not built yet) |
+| D-17 | Better Auth | 6 | Active |
 | D-18 | Luxon | 3 | Active |
 | D-19 | Resend | 5 | Active |
 | D-20 | Vercel Cron | 5 | Active |
@@ -101,6 +101,11 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-50 | Database errors leave `createBooking` with only the Postgres code | 3 | Active |
 | D-51 | Deletion on request anonymizes the customer | 8 | Active (not built yet) |
 | D-52 | The confirmation link is the only key to a booking | 4 | Active |
+| D-86 | Staff login has no public auth endpoints | 6 | Active |
+| D-87 | The owner is made by a script; barbers by the owner | 6 | Active |
+| D-88 | A database trigger keeps the app away from owners | 6 | Active |
+| D-89 | Roles are a column, checked on every request | 6 | Active |
+| D-90 | Staff sign-in is rate limited and logs nothing | 6 | Active |
 
 **Booking screens**
 
@@ -246,7 +251,7 @@ The choices favour a small demo that one person can build and run for free, whil
 ### D-17 Better Auth
 - **Why:** staff accounts live in our own database, with no charge per user.
 - **Tradeoff:** we own the setup, security settings and upgrades, which a hosted service such as Clerk or Neon Auth would partly handle.
-- **Step:** 6 · **Status:** Active (not built yet)
+- **Step:** 6 · **Status:** Active
 
 ### D-18 Luxon
 - **Why:** clear handling of America/Toronto and daylight saving.
@@ -338,7 +343,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 2 · **Status:** Active
 
 ### D-36 `barbers.user_id` is a nullable text column
-- **Decision:** its foreign key to the login tables is added in step 6.
+- **Decision:** it references `user.id`, is unique and restricts deletes (migration `0008_staff_login`). The login tables use Better Auth's text ids, not UUIDs.
 - **Step:** 2 · **Status:** Active
 
 ### D-37 Services have a `sort_order`
@@ -457,6 +462,36 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** the page at `/book/confirmed/<token>` finds the booking by the token's hash. It sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, loads no third-party scripts (Turnstile does not load there), and shows the same generic not-found page for an unknown token.
 - **Tradeoff:** the token is in the URL, so it appears in browser history and in Vercel's request logs, which record URL paths (`docs/deploy.md`, "Logs and private links"). A short-lived cookie would avoid that, but step 5 would replace it.
 - **Step:** 4 · **Status:** Active
+
+### D-86 Staff login has no public auth endpoints
+- **Decision:** Better Auth is called only from server code. `/api/auth/[...all]` is not mounted, and sign-up is also turned off.
+- **Why:** there is no sign-up, reset or admin endpoint to lock down.
+- **Tradeoff:** Better Auth's rate limit does not run for server calls (D-90), and its browser client cannot be used. A session lasts 7 days from signing in and is not extended.
+- **Step:** 6 · **Status:** Active
+
+### D-87 The owner is made by a script; barbers by the owner
+- **Decision:** `pnpm staff:owner` creates the owner with the database owner's connection. The owner creates a barber's login, resets its password or deletes it. Everyone changes their own password. A generated password is shown once and nothing is emailed. Deleting also sets the barber inactive, so they cannot be booked; the barber row and appointments stay (D-35), and the upcoming ones are listed to be handled by hand. A new login for that barber makes them bookable again.
+- **Why:** there is no email domain (D-82), so no invitation or reset link can be sent. A barber who forgets a password asks the owner; the owner runs the script with `--reset`.
+- **Tradeoff:** the owner knows a barber's password until the barber changes it, and nothing forces the change. Upcoming appointments of someone who left still get reminders until they are changed.
+- **Step:** 6 · **Status:** Active
+
+### D-88 A database trigger keeps the app away from owners
+- **Decision:** triggers on `user` and `account` refuse the app's role any insert, change or delete of an owner, except saving a new password hash. The app also has no UPDATE on `user`, so no role changes at run time.
+- **Why:** a bug or a leaked app connection string cannot add or remove an owner.
+- **Tradeoff:** hand-written SQL that Drizzle does not know about. The password exception means someone holding the app's connection string could overwrite the owner's password hash.
+- **Step:** 6 · **Status:** Active
+
+### D-89 Roles are a column, checked on every request
+- **Decision:** `user.role` is `owner` or `barber` (default `barber`, which Better Auth requires of a column it does not write). A barber is linked through `barbers.user_id`, and without that link gets nothing. Every page and action checks for itself; there is no `proxy.ts` and no session cache. Better Auth's admin plugin is not used.
+- **Why:** a deletion or reset applies on the next request.
+- **Tradeoff:** each staff request reads the database.
+- **Step:** 6 · **Status:** Active
+
+### D-90 Staff sign-in is rate limited and logs nothing
+- **Decision:** 10 sign-in attempts and 10 password changes per 10 minutes per client, counted as in D-45. A wrong email and a wrong password give the same answer. Better Auth's logger and telemetry are off, and no IP address is stored with a session.
+- **Why:** Better Auth's messages can hold email addresses.
+- **Tradeoff:** its warnings are lost too. The browser's user agent is still stored with a session.
+- **Step:** 6 · **Status:** Active
 
 ## Booking screens
 
