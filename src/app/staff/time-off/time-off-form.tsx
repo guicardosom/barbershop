@@ -125,7 +125,7 @@ export function TimeOffForm(props: Props) {
           </Alert>
         ) : null}
       </div>
-      <form method="post" noValidate onSubmit={submit} onChange={changed} >
+      <form method="post" noValidate onSubmit={submit} onChange={changed}>
         {/* No edits while it is being saved: the answer is about what was sent. */}
         <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
           {props.mode === "add" ? (
