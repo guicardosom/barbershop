@@ -18,6 +18,9 @@ export const TURNSTILE_DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 export const E2E_MANAGE_TOKEN_SECRET = Buffer.alloc(32, 0x4d).toString("base64url");
 export const E2E_RATE_LIMIT_SECRET = Buffer.alloc(32, 0x52).toString("base64url");
 
+export const E2E_AUTH_SECRET = "e2e-only-better-auth-secret-not-a-secret";
+export const E2E_OWNER_EMAIL = "owner@example.com";
+
 export const E2E_CRON_SECRET = "e2e-only-cron-secret-not-a-secret";
 
 /**

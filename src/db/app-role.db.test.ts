@@ -18,6 +18,7 @@ const LOGIN = "barbershop_test_web";
 // row with SELECT ... FOR UPDATE, which needs it (src/booking/queries.ts).
 // src/booking/create-booking.db.test.ts runs all booking code as this role.
 const EXPECTED: Record<string, string[]> = {
+  account: ["SELECT", "INSERT", "UPDATE"],
   appointments: ["SELECT", "INSERT", "UPDATE"],
   barber_services: ["SELECT", "INSERT"],
   barbers: ["SELECT", "INSERT", "UPDATE"],
@@ -25,7 +26,10 @@ const EXPECTED: Record<string, string[]> = {
   emails: ["SELECT", "INSERT", "UPDATE"],
   rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   services: ["SELECT", "INSERT", "UPDATE"],
+  session: ["SELECT", "INSERT", "DELETE"],
   time_off: ["SELECT"],
+  user: ["SELECT", "INSERT", "DELETE"],
+  verification: [],
   working_hours: ["SELECT", "INSERT", "UPDATE"],
 };
 const PRIVILEGES = [

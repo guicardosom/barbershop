@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 22, 2026
+Last updated: Dec 24, 2026
 
 ## Goal and users
 
@@ -56,7 +56,7 @@ These are the version 1 behaviours to build and test.
 | F5  | Let guests book with name, email and optional phone                                                                |
 | F6  | Send a confirmation immediately and, each morning, a reminder for the next day’s appointments; retry failed emails |
 | F7  | Let customers cancel or reschedule by private link until 2 hours before                                            |
-| F8  | Restrict barbers to their own schedule and give the owner full access                                              |
+| F8  | Restrict barbers to their own schedule and give the owner full access; the owner creates, resets and deletes barber logins, and staff change their own password |
 | F9  | Let barbers add walk-ins, block time and mark done or no-show                                                      |
 | F10 | Let the owner create, edit and deactivate services and barbers, and set hours                                      |
 
@@ -113,6 +113,7 @@ Each technology is a recorded decision with its reasons and tradeoffs: see `docs
 | Customer      | name, email, phone                                                 |
 | Appointment   | barber, service, customer (optional), walk-in name, source, start, end, status, price, manage token hash |
 | Email         | appointment, kind, appointment start, status, attempts, previous start and barber                             |
+| User, Session, Account, Verification | staff logins (Better Auth): name, email, role, sessions, password hash |
 
 A PostgreSQL exclusion constraint on barber and time range enforces F4 in the database. It goes in as a hand-written SQL migration, since the ORM does not generate it.
 
@@ -173,11 +174,14 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 4. Build the private-link page to cancel or reschedule, up to 2 hours before (F7).
 5. Add the daily Vercel Cron job for reminders and retries, callable only by the scheduler.
 
-### Step 6: Staff login
+### Step 6: Staff login (in review)
 
 1. Set up Better Auth and add the foreign key from `barbers.user_id`.
-2. Create the owner and barber accounts, with no public sign-up.
+2. Create the owner's account with a script, with no public sign-up.
 3. Check roles on the server: barbers see only their own schedule, the owner sees everything (F8).
+4. The owner creates a login for a barber, resets its password or deletes it. Deleting also stops online bookings for that barber and lists what is still booked with them.
+5. Staff change their own password. A new password from the owner is shown once on screen; nothing is emailed.
+6. Screens: sign in, a simple staff page, barber accounts and change password.
 
 ### Step 7: Barber day view
 

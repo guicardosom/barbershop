@@ -14,6 +14,10 @@ export const LIMITS = {
   slots: { limit: 60, windowSeconds: 60 },
   /** Cancel and reschedule attempts from the manage page. */
   manage: { limit: 10, windowSeconds: 10 * 60 },
+  /** Staff sign-in attempts. */
+  login: { limit: 10, windowSeconds: 10 * 60 },
+  /** Staff password changes, which also check the current password. */
+  password: { limit: 10, windowSeconds: 10 * 60 },
 } as const;
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };

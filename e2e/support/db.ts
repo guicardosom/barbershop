@@ -24,11 +24,12 @@ export async function withOwner<T>(work: (client: Client) => Promise<T>): Promis
   }
 }
 
-/** Back to the freshly seeded shop: no bookings, nobody counted, everything active. */
+/** Back to the freshly seeded shop: no bookings, nobody counted, everything active, only the owner's login. */
 export async function resetState() {
   await withOwner(async (client) => {
-    await client.query("TRUNCATE emails, appointments, customers, time_off, rate_limits");
-    await client.query("UPDATE barbers SET active = true");
+    await client.query("TRUNCATE emails, appointments, customers, time_off, rate_limits, session");
+    await client.query("UPDATE barbers SET active = true, user_id = NULL");
+    await client.query(`DELETE FROM "user" WHERE role = 'barber'`);
     await client.query("UPDATE services SET active = true");
   });
 }
