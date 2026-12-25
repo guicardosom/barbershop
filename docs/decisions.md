@@ -418,7 +418,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 7 · **Status:** Active
 
 ### D-97 Walk-ins are for today, and can be removed
-- **Decision:** staff add a walk-in for today, with a service that barber offers, an optional name and the service's price. Never over another appointment. Outside working hours or during time off it asks first, then saves. A walk-in can be removed, which marks it `cancelled`; an online booking cannot be removed by staff.
+- **Decision:** staff add a walk-in for today, with a service that barber offers, an optional name and the service's price. Never over another appointment. Staff type the time as text. Outside working hours or during time off it asks first, then saves. A walk-in can be removed, which marks it `cancelled`; an online booking cannot be removed by staff.
 - **Why:** the customer is already in the chair, and a mistake must not block the time.
 - **Tradeoff:** phone bookings for a later day are not possible.
 - **Step:** 7 · **Status:** Active

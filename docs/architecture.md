@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 25, 2026 (through the step 7 server logic)
+Last updated: Dec 25, 2026 (through step 7)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. So is step 6 (staff login: `src/auth/` and `src/app/staff/`). Step 7 (barber day view) has its server logic in `src/booking/`; its screens and server actions are not built yet. Steps 8 and 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. So is step 6 (staff login: `src/auth/` and `src/app/staff/`). So is step 7 (barber day view: the rules in `src/booking/`, the screens in `src/app/staff/`). Steps 8 and 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR
@@ -176,6 +176,8 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
 - **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
 - **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset`, `delete` and `upcoming` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
+- **The schedule screens** (designs 14 to 16): `staff/day/` (`?date=&barber=`), with `walk-in/`, `remove/` and, for the owner, `move/`; `staff/time-off/` for a barber's own time off, with `new/`, and for the owner `requests/`, `add/` and `[timeOffId]/`, which the owner's email links to. `staff/schedule-actions.ts` holds their server actions; the functions they call check the role and whose schedule it is. Times and dates are typed as text and read by `booking/form-text.ts`.
+- **Manage page, barber away** (design `07-manage-barber-unavailable-*`): when the booked barber has approved time off, `manage-flow.tsx` shows the offered barber. Accepting is an ordinary reschedule at the same time.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end

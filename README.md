@@ -2,7 +2,7 @@
 
 A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers. The full plan is in [docs/plan.md](docs/plan.md).
 
-**Status:** step 6 of 9 is done (staff login): staff sign in at `/staff/sign-in`, and the owner manages barber logins. Step 7 (barber day view) is in progress. The home page shows whether the shop is open, a guest can book at `/book` with a bot check and rate limits, and can cancel or reschedule by private link. Confirmation and reminder emails are queued and retried.
+**Status:** step 7 of 9 is done (barber day view): staff sign in at `/staff/sign-in`, see each day, add walk-ins and request time off, and the owner approves it and manages barber logins. The home page shows whether the shop is open, a guest can book at `/book` with a bot check and rate limits, and can cancel or reschedule by private link. Confirmation and reminder emails are queued and retried.
 
 ## Documentation
 

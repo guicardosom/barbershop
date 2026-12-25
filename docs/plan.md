@@ -183,7 +183,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 5. Staff change their own password. A new password from the owner is shown once on screen; nothing is emailed.
 6. Screens: sign in, a simple staff page, barber accounts and change password.
 
-### Step 7: Barber day view (in progress)
+### Step 7: Barber day view (done)
 
 1. Show a day's appointments, today first.
 2. Add walk-ins for today, and remove one added by mistake.
@@ -192,7 +192,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 5. Mark visits done or no-show (F9).
 6. Screens: day view, walk-in, time off, the manage page's offer and the two new emails.
 
-Items 1 to 5 are built as server logic with tests (D-93 to D-98). The screens and server actions wait for their designs.
+Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, from a time on the first day to a time on the last.
 
 ### Step 8: Owner management
 
