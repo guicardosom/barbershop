@@ -17,6 +17,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -41,6 +42,8 @@ export const emailKind = pgEnum("email_kind", [
 ]);
 
 export const emailStatus = pgEnum("email_status", ["pending", "sent", "failed", "skipped"]);
+
+export const staffRole = pgEnum("staff_role", ["owner", "barber"]);
 
 // Shared columns. Instants are always timestamptz (stored as UTC).
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -71,11 +74,86 @@ export const services = pgTable(
   ],
 );
 
+// Staff logins (Better Auth). The property names must stay as Better Auth knows
+// them; only customers book without an account. Its ids are text, not UUID.
+// Migration 0008 adds a trigger so the app's role cannot create or remove an
+// owner (docs/decisions.md).
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique("user_email_key"),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    image: text("image"),
+    // Better Auth refuses a required column it does not write without a default.
+    role: staffRole("role").notNull().default("barber"),
+    ...timestamps(),
+  },
+  // Better Auth looks an email up in lower case.
+  (t) => [check("user_email_lower_case", sql`${t.email} = lower(${t.email})`)],
+);
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: instant("expires_at").notNull(),
+    token: text("token").notNull().unique("session_token_key"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    ...timestamps(),
+  },
+  (t) => [index("session_user_idx").on(t.userId)],
+);
+
+// One row per way of signing in. Only email and password is used, so
+// provider_id is always "credential" and password holds a scrypt hash.
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: instant("access_token_expires_at"),
+    refreshTokenExpiresAt: instant("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    ...timestamps(),
+  },
+  (t) => [unique("account_user_provider_key").on(t.userId, t.providerId)],
+);
+
+// Part of Better Auth's core schema. Nothing uses it yet (no email links), so
+// the app has no grant on it.
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: instant("expires_at").notNull(),
+    ...timestamps(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
 export const barbers = pgTable("barbers", {
   id: id(),
   name: text("name").notNull(),
-  // Login user id. Its foreign key is added in step 6 (Better Auth).
-  userId: text("user_id"),
+  // The barber's login, if they have one.
+  userId: text("user_id")
+    .unique("barbers_user_id_key")
+    .references(() => user.id, { onDelete: "restrict" }),
   active: boolean("active").notNull().default(true),
   ...timestamps(),
 });

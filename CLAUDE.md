@@ -67,6 +67,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 - `pnpm db:migrate`: apply migrations using `DATABASE_URL_UNPOOLED`. Run `pnpm db:target` first and check the host.
 - `pnpm db:seed`: seed the database using `DATABASE_URL`
 - `pnpm db:app-login`: create the app's database login (`--reset` for a new password). The user runs it, never Claude: it prints the password.
+- `pnpm staff:owner`: create the owner's staff account (`--reset` for a new password). The user runs it, never Claude: it prints the password.
 - `pnpm db:target`: print the host `db:migrate` would change, without credentials
 
 CI runs lint, type check, unit tests, database tests (against a Postgres 18 service container) and the e2e test on pushes to `development` and `master`, and on pull requests into them. Run the same five locally before committing (`pnpm test:db` needs Docker).
