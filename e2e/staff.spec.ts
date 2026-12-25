@@ -5,7 +5,7 @@ import type { Browser, Page } from "@playwright/test";
 import { BARBER_IDS, bookElsewhere } from "./support/db";
 import { E2E_OWNER_EMAIL } from "./support/env";
 import { alertWithText, chooseService, heading, noHorizontalScroll } from "./support/flow";
-import { expect, test } from "./support/test";
+import { calmPages, expect, test } from "./support/test";
 
 const GENERATED = /^([A-Za-z0-9]{4}-){3}[A-Za-z0-9]{4}$/;
 const BARBER_EMAIL = "theo@example.com";
@@ -43,7 +43,9 @@ async function signIn(page: Page, email: string, password: string) {
 
 /** A second person, in their own browser. */
 async function otherBrowser(browser: Browser) {
-  return (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  await calmPages(context);
+  return context.newPage();
 }
 
 async function shownPassword(page: Page) {
