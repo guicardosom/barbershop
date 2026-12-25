@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Step 6 (staff login: `src/auth/` and `src/app/staff/`) is built and being tested. Steps 7 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
+Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. Step 6 (staff login: `src/auth/` and `src/app/staff/`) is built and in review. Steps 7 to 9 are not started. The step list is in `docs/plan.md`, "Build order".
 
 ```mermaid
 flowchart LR

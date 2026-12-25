@@ -174,7 +174,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 4. Build the private-link page to cancel or reschedule, up to 2 hours before (F7).
 5. Add the daily Vercel Cron job for reminders and retries, callable only by the scheduler.
 
-### Step 6: Staff login (in progress: built, being tested before the pull request)
+### Step 6: Staff login (in review)
 
 1. Set up Better Auth and add the foreign key from `barbers.user_id`.
 2. Create the owner's account with a script, with no public sign-up.
