@@ -13,7 +13,7 @@ import {
   resetBarberPassword,
   type UpcomingAppointment,
 } from "@/auth/accounts";
-import { getAuth } from "@/auth/auth";
+import { authOn, getAuth } from "@/auth/auth";
 import { changeOwnPassword, type PasswordChangeResult } from "@/auth/password";
 import { authHeaders, requireOwner, requireStaff } from "@/auth/require";
 import { signIn, type SignInDeps, type SignInResult } from "@/auth/sign-in";
@@ -25,7 +25,7 @@ type Failed = { status: "error" };
 async function signInDeps(): Promise<SignInDeps> {
   return {
     db: getDb(),
-    auth: getAuth(),
+    authOn,
     now: new Date(),
     headers: await authHeaders(),
     rateLimitSecret: getRateLimitSecret(),

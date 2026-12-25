@@ -60,12 +60,13 @@ export function getAuthSecret(env: Record<string, string | undefined> = process.
 
 let auth: Auth | undefined;
 
+/** The same setup on another connection: a transaction (locked-login.ts). */
+export function authOn(db: Parameters<typeof createAuth>[0]["db"]): Auth {
+  return createAuth({ db, secret: getAuthSecret(), baseURL: baseUrl(process.env) ?? undefined });
+}
+
 // Created on first use, like getDb(), so a build needs no secret.
 export function getAuth(): Auth {
-  auth ??= createAuth({
-    db: getDb(),
-    secret: getAuthSecret(),
-    baseURL: baseUrl(process.env) ?? undefined,
-  });
+  auth ??= authOn(getDb());
   return auth;
 }

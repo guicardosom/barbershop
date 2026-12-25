@@ -107,6 +107,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-89 | Roles are a column, checked on every request | 6 | Active |
 | D-90 | Staff sign-in is rate limited and logs nothing | 6 | Active |
 | D-91 | Staff pages move by full page loads | 6 | Active |
+| D-92 | The login row is locked while a password is used or changed | 6 | Active |
 
 **Booking screens**
 
@@ -471,8 +472,8 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 6 · **Status:** Active
 
 ### D-87 The owner is made by a script; barbers by the owner
-- **Decision:** `pnpm staff:owner` creates the owner with the database owner's connection. The owner creates a barber's login, resets its password or deletes it. Everyone changes their own password. A generated password (16 characters in groups of four, without look-alikes such as 0 and O) is shown once and nothing is emailed. Deleting also sets the barber inactive, so they cannot be booked; the barber row and appointments stay (D-35), and the upcoming ones are listed to be handled by hand. A new login for that barber makes them bookable again.
-- **Why:** there is no email domain (D-82), so no invitation or reset link can be sent. A barber who forgets a password asks the owner; the owner runs the script with `--reset`.
+- **Decision:** `pnpm staff:owner` creates the owner with the database owner's connection. The owner creates a barber's login, resets its password or deletes it. Everyone changes their own password. A generated password (16 characters in groups of four, without look-alikes such as 0 and O) is shown once and nothing is emailed. Deleting also sets the barber inactive, so they cannot be booked; the barber row and appointments stay (D-35), and the upcoming ones are listed to be handled by hand. The list can be opened again from Staff accounts while that barber is hidden and has no login. A new login for that barber makes them bookable again.
+- **Why:** there is no email domain (D-82), so no invitation or reset link can be sent. A barber who forgets a password asks the owner, who resets it from Staff accounts. An owner who forgets theirs runs `pnpm staff:owner --reset`.
 - **Tradeoff:** the owner knows a barber's password until the barber changes it, and nothing forces the change. Upcoming appointments of someone who left still get reminders until they are changed.
 - **Step:** 6 · **Status:** Active
 
@@ -498,6 +499,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** links between staff pages are plain `<a>`, not `next/link`, and signing in or out loads the next page fresh.
 - **Why:** with Cache Components a client-side navigation keeps the screen that was left, so Back showed a stale account list or brought a new password back.
 - **Tradeoff:** each staff page loads in full, which is slower than a client-side navigation.
+- **Step:** 6 · **Status:** Active
+
+### D-92 The login row is locked while a password is used or changed
+- **Decision:** sign-in and password change run Better Auth inside one transaction that first locks the person's `account` row. Reset and deletion take the same row.
+- **Why:** without it, a sign-in that had checked the old password could keep its session after a reset, a password change could overwrite one, and a failed change could be half saved.
+- **Tradeoff:** a database connection is held while the password is checked, and Better Auth is set up again for each of these requests.
 - **Step:** 6 · **Status:** Active
 
 ## Booking screens

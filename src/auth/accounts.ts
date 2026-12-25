@@ -96,12 +96,16 @@ export async function createBarberAccount(db: Db, input: { barberId: string; ema
   }
 }
 
+/** False if there is no login to change, for example one deleted a moment ago. */
 async function setPassword(tx: Tx, userId: string, passwordHash: string) {
-  await tx
+  // First, so a sign-in in progress has finished before its session is removed.
+  const changed = await tx
     .update(account)
     .set({ password: passwordHash, updatedAt: new Date() })
-    .where(and(eq(account.userId, userId), eq(account.providerId, "credential")));
+    .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
+    .returning({ id: account.id });
   await tx.delete(session).where(eq(session.userId, userId));
+  return changed.length > 0;
 }
 
 export type ResetResult = { status: "reset"; password: string } | { status: "not_found" };
@@ -117,7 +121,7 @@ export async function resetBarberPassword(db: Db, userId: string): Promise<Reset
         .from(user)
         .where(and(eq(user.id, userId), eq(user.role, "barber")));
       if (!found) return { status: "not_found" };
-      await setPassword(tx, userId, passwordHash);
+      if (!(await setPassword(tx, userId, passwordHash))) return { status: "not_found" };
       return { status: "reset", password };
     }),
   );
@@ -152,6 +156,10 @@ export async function deleteBarberAccount(db: Db, userId: string, now: Date): Pr
         .where(and(eq(user.id, userId), eq(user.role, "barber")));
       if (!found) return { status: "not_found" };
 
+      // The login row first, as everything that changes a login does: waits
+      // for a sign-in in progress instead of deadlocking with it.
+      await tx.select({ id: account.id }).from(account).where(eq(account.userId, userId)).for("update");
+
       // The update locks the barber row, which booking locks too (D-32): a
       // booking at the same moment is either in the list below or refused.
       const [barber] = await tx
@@ -160,44 +168,47 @@ export async function deleteBarberAccount(db: Db, userId: string, now: Date): Pr
         .where(eq(barbers.userId, userId))
         .returning({ id: barbers.id });
 
-      const upcoming = barber
-        ? await tx
-            .select({
-              id: appointments.id,
-              startsAt: appointments.startsAt,
-              endsAt: appointments.endsAt,
-              source: appointments.source,
-              serviceName: services.name,
-              walkInName: appointments.walkInName,
-              customerName: customers.name,
-              phone: customers.phone,
-              email: customers.email,
-            })
-            .from(appointments)
-            .innerJoin(services, eq(services.id, appointments.serviceId))
-            .leftJoin(customers, eq(customers.id, appointments.customerId))
-            .where(
-              and(
-                eq(appointments.barberId, barber.id),
-                eq(appointments.status, "booked"),
-                gt(appointments.startsAt, now),
-              ),
-            )
-            .orderBy(asc(appointments.startsAt))
-        : [];
+      const upcoming = barber ? await upcomingAppointments(tx, barber.id, now) : [];
 
       // Sessions and the login go with the user (ON DELETE CASCADE).
-      await tx.delete(user).where(eq(user.id, userId));
-      return {
-        status: "deleted",
-        upcoming: upcoming.map(({ walkInName, source, ...a }) => ({
-          ...a,
-          walkIn: source === "walk_in",
-          customerName: a.customerName ?? walkInName,
-        })),
-      };
+      const gone = await tx.delete(user).where(eq(user.id, userId)).returning({ id: user.id });
+      // Another deletion got there first, and it has the list.
+      if (gone.length === 0) return { status: "not_found" };
+      return { status: "deleted", upcoming };
     }),
   );
+}
+
+/** What is still booked with a barber, soonest first. */
+export async function upcomingAppointments(
+  db: Db | Tx,
+  barberId: string,
+  now: Date,
+): Promise<UpcomingAppointment[]> {
+  const rows = await db
+    .select({
+      id: appointments.id,
+      startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
+      source: appointments.source,
+      serviceName: services.name,
+      walkInName: appointments.walkInName,
+      customerName: customers.name,
+      phone: customers.phone,
+      email: customers.email,
+    })
+    .from(appointments)
+    .innerJoin(services, eq(services.id, appointments.serviceId))
+    .leftJoin(customers, eq(customers.id, appointments.customerId))
+    .where(
+      and(eq(appointments.barberId, barberId), eq(appointments.status, "booked"), gt(appointments.startsAt, now)),
+    )
+    .orderBy(asc(appointments.startsAt));
+  return rows.map(({ walkInName, source, ...a }) => ({
+    ...a,
+    walkIn: source === "walk_in",
+    customerName: a.customerName ?? walkInName,
+  }));
 }
 
 /** Every barber, with their login if they have one, by name. */
@@ -251,7 +262,7 @@ export async function resetOwnerPassword(db: Db, email: string): Promise<OwnerRe
       .from(user)
       .where(and(eq(user.email, email.trim().toLowerCase()), eq(user.role, "owner")));
     if (!found) throw new Error("No owner account with that email.");
-    await setPassword(tx, found.id, passwordHash);
+    if (!(await setPassword(tx, found.id, passwordHash))) throw new Error("That account has no password login.");
     return { status: "reset" as const, password };
   });
 }

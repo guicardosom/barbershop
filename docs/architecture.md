@@ -122,7 +122,7 @@ An email's life (D-79): the change queues it in its own transaction, `after()` t
 
 ## Staff (`src/auth/`)
 
-Why: D-86 to D-91. The screens that call this are in `src/app/staff/` (see Web).
+Why: D-86 to D-92. The screens that call this are in `src/app/staff/` (see Web).
 
 | File | Role |
 |------|------|
@@ -131,10 +131,11 @@ Why: D-86 to D-91. The screens that call this are in `src/app/staff/` (see Web).
 | `require.ts` | `requireStaff` and `requireOwner`, for pages and server actions |
 | `sign-in.ts` | Validate, rate limit, sign in |
 | `password.ts` | Change your own password |
+| `locked-login.ts` | Runs a sign-in or password change while holding the login row (D-92) |
 | `accounts.ts` | Create, reset and delete logins, and list them |
 | `create-owner.ts` | The `pnpm staff:owner` script |
 
-A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then calls `auth.api.signInEmail`, which writes a `session` row and sets the cookie. Each later request reads the session and the role again.
+A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then, holding the `account` row in one transaction, calls `auth.api.signInEmail`, which writes a `session` row and sets the cookie. Each later request reads the session and the role again.
 
 ## Other code (`src/lib/`)
 
@@ -160,7 +161,7 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
 - **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
 - **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
-- **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset` and `delete` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
+- **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset`, `delete` and `upcoming` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end

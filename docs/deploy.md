@@ -303,7 +303,14 @@ pnpm db:target
 pnpm staff:owner
 ```
 
-It shows the host, asks for the email and name, and prints the password once. Sign in and change it. If it is forgotten, run `pnpm staff:owner --reset`. Barber logins are made by the owner in the app.
+It shows the host, asks for the email and name, and prints the password once. Sign in and change it. If it is forgotten, run `pnpm staff:owner --reset` against the same database. For `production`, set `DATABASE_URL_UNPOOLED` again first, check the host, and remove it afterwards: without it the command changes the database in `.env.local`, and production stays locked.
+
+```powershell
+pnpm db:target
+pnpm staff:owner --reset
+```
+
+Barber logins are made by the owner in the app.
 
 ## Troubleshooting
 

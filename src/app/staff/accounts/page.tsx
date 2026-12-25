@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getDb } from "@/db";
-import { listBarberAccounts } from "@/auth/accounts";
+import { listBarberAccounts, upcomingAppointments } from "@/auth/accounts";
 import { requireOwner } from "@/auth/require";
 import { buttonClass } from "@/components/ui/button";
 import { BackLink, Loading, Screen, Title } from "../staff-parts";
@@ -21,7 +21,16 @@ export default function AccountsPage() {
 
 async function Accounts() {
   await requireOwner();
-  const barbers = await listBarberAccounts(getDb());
+  const db = getDb();
+  const now = new Date();
+  // For a barber whose login was removed: what is still booked with them.
+  const barbers = await Promise.all(
+    (await listBarberAccounts(db)).map(async (barber) => ({
+      ...barber,
+      stillBooked:
+        barber.userId || barber.active ? 0 : (await upcomingAppointments(db, barber.barberId, now)).length,
+    })),
+  );
 
   return (
     <Screen>
@@ -36,7 +45,7 @@ async function Accounts() {
             <li
               key={barber.barberId}
               className={`flex flex-col gap-4 rounded-card border border-line bg-cream p-4 ${
-                barber.userId ? "" : "md:flex-row md:items-center md:justify-between"
+                barber.userId || barber.stillBooked ? "" : "md:flex-row md:items-center md:justify-between"
               }`}
             >
               <div className="min-w-0">
@@ -45,13 +54,24 @@ async function Accounts() {
                 {barber.role === "owner" ? <p className="text-muted">Owner account</p> : null}
               </div>
               {!barber.userId ? (
-                <a
-                  href={`${base}/create`}
-                  aria-label={`Create account for ${barber.name}`}
-                  className={buttonClass("primary", "md:w-auto md:px-10")}
-                >
-                  Create account
-                </a>
+                <div className="flex flex-col gap-3 md:flex-row">
+                  {barber.stillBooked ? (
+                    <a
+                      href={`${base}/upcoming`}
+                      aria-label={`See appointments for ${barber.name}`}
+                      className={buttonClass("secondary")}
+                    >
+                      See appointments ({barber.stillBooked})
+                    </a>
+                  ) : null}
+                  <a
+                    href={`${base}/create`}
+                    aria-label={`Create account for ${barber.name}`}
+                    className={buttonClass("primary", barber.stillBooked ? "" : "md:w-auto md:px-10")}
+                  >
+                    Create account
+                  </a>
+                </div>
               ) : barber.role === "barber" ? (
                 <div className="flex flex-col gap-3 md:flex-row">
                   <a

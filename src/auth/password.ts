@@ -1,10 +1,13 @@
 // A signed-in person changes their own password. It needs the current one, and
 // signs out their other sessions.
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { user } from "../db/schema";
 import { clientKeyHash } from "../lib/client-address";
 import { hitRateLimit } from "../lib/rate-limit";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "./auth";
+import { withLockedLogin } from "./locked-login";
 import type { SignInDeps } from "./sign-in";
 
 export const passwordChangeSchema = z
@@ -50,11 +53,18 @@ export async function changeOwnPassword(deps: SignInDeps, input: unknown): Promi
   if (!limit.allowed) return { status: "too_many_attempts" };
 
   const { currentPassword, newPassword } = parsed.data;
+  const current = await deps.authOn(deps.db).api.getSession({ headers: deps.headers });
+  if (!current) return { status: "signed_out" };
+
   try {
-    await deps.auth.api.changePassword({
-      body: { currentPassword, newPassword, revokeOtherSessions: true },
-      headers: deps.headers,
-    });
+    // Better Auth checks the session again once the lock is held, so a reset
+    // that got there first is seen.
+    await withLockedLogin(deps, eq(user.id, current.user.id), "update", (auth) =>
+      auth.api.changePassword({
+        body: { currentPassword, newPassword, revokeOtherSessions: true },
+        headers: deps.headers,
+      }),
+    );
   } catch (error) {
     if (error instanceof APIError && error.status === "UNAUTHORIZED") return { status: "signed_out" };
     if (error instanceof APIError && error.body?.code === "INVALID_PASSWORD") return { status: "wrong_password" };

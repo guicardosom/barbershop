@@ -1,10 +1,12 @@
 // Staff sign-in: validate, count the attempt, then ask Better Auth.
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { clientKeyHash } from "../lib/client-address";
 import { hitRateLimit } from "../lib/rate-limit";
-import type { Db } from "../booking/queries";
-import { MAX_PASSWORD_LENGTH, type Auth } from "./auth";
+import { user } from "../db/schema";
+import { MAX_PASSWORD_LENGTH } from "./auth";
+import { withLockedLogin, type LockedDeps } from "./locked-login";
 
 export const signInSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email({ error: "Enter your email address." })),
@@ -14,9 +16,7 @@ export const signInSchema = z.object({
     .max(MAX_PASSWORD_LENGTH, { error: "That password is too long." }),
 });
 
-export type SignInDeps = {
-  db: Db;
-  auth: Auth;
+export type SignInDeps = LockedDeps & {
   now: Date;
   /** Of the request, for the session cookie. */
   headers: Headers;
@@ -44,7 +44,9 @@ export async function signIn(deps: SignInDeps, input: unknown): Promise<SignInRe
   if (!limit.allowed) return { status: "too_many_attempts" };
 
   try {
-    await deps.auth.api.signInEmail({ body: parsed.data, headers: deps.headers });
+    await withLockedLogin(deps, eq(user.email, parsed.data.email), "share", (auth) =>
+      auth.api.signInEmail({ body: parsed.data, headers: deps.headers }),
+    );
   } catch (error) {
     if (error instanceof APIError && error.status === "UNAUTHORIZED") return { status: "wrong_details" };
     throw error;

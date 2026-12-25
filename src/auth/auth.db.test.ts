@@ -14,6 +14,7 @@ import {
   deleteBarberAccount,
   listBarberAccounts,
   resetBarberPassword,
+  upcomingAppointments,
 } from "./accounts";
 import { changeOwnPassword } from "./password";
 import { signIn, type SignInDeps } from "./sign-in";
@@ -25,6 +26,7 @@ const NOW = new Date("2027-01-04T15:00:00Z");
 const { pool, db: owner } = createTestDb();
 let app: Awaited<ReturnType<typeof createAppLoginDb>>;
 let auth: Auth;
+const secret = randomBytes(32).toString("base64url");
 const rateLimitSecret = randomBytes(32);
 
 let ana: string;
@@ -33,7 +35,7 @@ let serviceId: string;
 beforeAll(async () => {
   await resetAndMigrate(pool, owner);
   app = await createAppLoginDb(pool, "barbershop_test_auth");
-  auth = createAuth({ db: app.db, secret: randomBytes(32).toString("base64url"), baseURL: "http://localhost:3000" });
+  auth = createAuth({ db: app.db, secret, baseURL: "http://localhost:3000" });
 });
 
 beforeEach(async () => {
@@ -54,7 +56,7 @@ afterAll(async () => {
 });
 
 function deps(headers = new Headers()): SignInDeps {
-  return { db: app.db, auth, now: NOW, headers, rateLimitSecret, address: "test" };
+  return { db: app.db, authOn: (db) => createAuth({ db, secret, baseURL: "http://localhost:3000" }), now: NOW, headers, rateLimitSecret, address: "test" };
 }
 
 /** Signs in and returns the headers a browser would send next. */
@@ -147,6 +149,28 @@ describe("changing your own password", () => {
     expect(await staffFor(elsewhere)).toBeNull();
     expect(await signIn(deps(), { email, password })).toEqual({ status: "wrong_details" });
     expect(await signIn(deps(), { email, password: newPassword })).toEqual({ status: "signed_in" });
+  });
+
+  it("changes nothing when it fails half-way", async () => {
+    const { password } = await makeBarber();
+    const here = await cookieFor("ana@example.com", password);
+    await owner.execute(sql`CREATE FUNCTION fail_session() RETURNS trigger LANGUAGE plpgsql AS
+      'BEGIN RAISE EXCEPTION ''no new sessions''; END'`);
+    await owner.execute(sql`CREATE TRIGGER fail_session BEFORE INSERT ON session
+      FOR EACH ROW EXECUTE FUNCTION fail_session()`);
+    try {
+      await expect(
+        changeOwnPassword(deps(here), {
+          currentPassword: password,
+          newPassword: "a brand new password",
+          confirmPassword: "a brand new password",
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await owner.execute(sql`DROP FUNCTION fail_session() CASCADE`);
+    }
+    expect(await staffFor(here)).not.toBeNull();
+    expect(await signIn(deps(), { email: "ana@example.com", password })).toEqual({ status: "signed_in" });
   });
 
   it("needs the current password, a long enough new one and a signed-in person", async () => {
@@ -242,6 +266,8 @@ describe("the owner's actions", () => {
     expect(await owner.select().from(session)).toEqual([]);
     expect(await app.db.transaction((tx) => lockBarber(tx, ana, serviceId))).toBe(false);
     expect(await owner.select().from(appointments)).toHaveLength(3);
+    // The list can be read again later.
+    expect(await upcomingAppointments(app.db, ana, NOW)).toHaveLength(1);
 
     // A new login for the same barber makes them bookable again.
     await makeBarber("new@example.com");
@@ -278,5 +304,70 @@ describe("the app's database role and the owner", () => {
       app.db.insert(account).values({ id: "x", accountId: boss.id, providerId: "other", userId: boss.id }),
     );
     await refused(app.db.execute(sql`ALTER TABLE "user" DISABLE TRIGGER user_protect_owner`));
+  });
+});
+
+describe("things happening at the same moment", () => {
+  /**
+   * Runs `first` in a transaction, starts `second` while that is still open,
+   * then commits. Returns what `second` got.
+   */
+  async function during<T>(first: (db: typeof app.db) => Promise<unknown>, second: () => Promise<T>) {
+    let running: Promise<T> | undefined;
+    await app.db.transaction(async (tx) => {
+      await first(tx as unknown as typeof app.db);
+      running = second();
+      // Long enough for it to reach the rows the transaction holds.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    return running!;
+  }
+
+  it("refuses a sign-in with the old password while it is being reset", async () => {
+    const { password, userId } = await makeBarber();
+    const result = await during(
+      (db) => resetBarberPassword(db, userId),
+      () => signIn(deps(), { email: "ana@example.com", password }),
+    );
+    expect(result).toEqual({ status: "wrong_details" });
+    expect(await owner.select().from(session)).toEqual([]);
+  });
+
+  it("does not let a password change overwrite a reset", async () => {
+    const { password, userId } = await makeBarber();
+    const here = await cookieFor("ana@example.com", password);
+    let reset = "";
+    const result = await during(
+      async (db) => {
+        const done = await resetBarberPassword(db, userId);
+        if (done.status === "reset") reset = done.password;
+      },
+      () =>
+        changeOwnPassword(deps(here), {
+          currentPassword: password,
+          newPassword: "a brand new password",
+          confirmPassword: "a brand new password",
+        }),
+    );
+    expect(result).toEqual({ status: "signed_out" });
+    expect(await signIn(deps(), { email: "ana@example.com", password: reset })).toEqual({ status: "signed_in" });
+  });
+
+  it("shows no new password for a login that is being deleted", async () => {
+    const { userId } = await makeBarber();
+    const result = await during(
+      (db) => deleteBarberAccount(db, userId, NOW),
+      () => resetBarberPassword(app.db, userId),
+    );
+    expect(result).toEqual({ status: "not_found" });
+  });
+
+  it("does not report a second deletion as one with nothing booked", async () => {
+    const { userId } = await makeBarber();
+    const result = await during(
+      (db) => deleteBarberAccount(db, userId, NOW),
+      () => deleteBarberAccount(app.db, userId, NOW),
+    );
+    expect(result).toEqual({ status: "not_found" });
   });
 });

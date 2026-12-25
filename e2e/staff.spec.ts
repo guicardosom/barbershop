@@ -174,6 +174,11 @@ test("a barber account: create, change password, reset, delete", async ({ page: 
   await checkScreen(owner);
   await link(owner, "Back to staff accounts").click();
   await expect(link(owner, "Create account for Theo")).toBeVisible();
+  // The list can be opened again.
+  await link(owner, "See appointments for Theo").click();
+  await expect(heading(owner)).toHaveText("Theo's appointments");
+  await expect(link(owner, "else@example.com")).toBeVisible();
+  await checkScreen(owner);
 
   await barber.goto("/staff");
   await expect(barber).toHaveURL(/\/staff\/sign-in$/);
