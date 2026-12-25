@@ -149,3 +149,72 @@ export function adjacentDay(date: string, direction: -1 | 1, now: Date): string 
   const next = shopDate(date).plus({ days: direction }).toISODate()!;
   return next < first || next > last ? null : next;
 }
+
+const isMidnight = (instant: Date) => shop(instant).equals(shop(instant).startOf("day"));
+
+/**
+ * Time off as staff read it: "Friday, January 8 to Saturday, January 9" and
+ * "Whole days", or a day and its hours.
+ */
+export function describeTimeOff(
+  startsAt: Date,
+  endsAt: Date,
+): { days: string; from: string; to: string; time: string } {
+  const whole = isMidnight(startsAt) && isMidnight(endsAt);
+  // Whole days end at the midnight after the last one.
+  const last = whole ? shop(endsAt).minus({ days: 1 }).toJSDate() : endsAt;
+  const from = formatDayHeadingAt(startsAt);
+  const to = formatDayHeadingAt(last);
+  const days = from === to ? from : `${from} to ${to}`;
+  if (whole) return { days, from, to, time: from === to ? "Whole day" : "Whole days" };
+  return { days, from, to, time: formatTimeRange(startsAt, endsAt) };
+}
+
+/** The part of a time off that falls on one shop day: "All day" or its hours. */
+export function timeOffOnDay(startsAt: Date, endsAt: Date, date: string): string {
+  const start = shopDate(date).startOf("day");
+  const end = start.plus({ days: 1 });
+  const from = startsAt.getTime() > start.toMillis() ? startsAt : null;
+  const to = endsAt.getTime() < end.toMillis() ? endsAt : null;
+  if (from && to) return formatTimeRange(from, to);
+  if (from) return `From ${formatTime(from)}`;
+  if (to) return `Until ${formatTime(to)}`;
+  return "All day";
+}
+
+/** The date `days` after `date`. */
+export function addDays(date: string, days: number): string {
+  return shopDate(date).plus({ days }).toISODate()!;
+}
+
+/** "Today", "Tomorrow", "Yesterday", or null for any other day. */
+export function relativeDay(date: string, today: string): string | null {
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  return date === addDays(today, -1) ? "Yesterday" : null;
+}
+
+/** "Tuesday" */
+export function formatWeekday(date: string): string {
+  return shopDate(date).toFormat("cccc");
+}
+
+/** "9 am to 12 pm and 1 pm to 6 pm", from "HH:mm" or "HH:mm:ss" working hours. */
+export function formatHours(hours: { start: string; end: string }[]): string {
+  const clock = (value: string) => {
+    const [hour, minute] = value.split(":").map(Number);
+    const short = hour % 12 === 0 ? 12 : hour % 12;
+    return `${short}${minute ? `:${String(minute).padStart(2, "0")}` : ""} ${hour % 24 < 12 ? "am" : "pm"}`;
+  };
+  return hours.map((h) => `${clock(h.start)} to ${clock(h.end)}`).join(" and ");
+}
+
+/** "January 8", "January 8 to 9" or "January 30 to February 2", for a subject line. */
+export function formatShortRange(startsAt: Date, endsAt: Date): string {
+  const first = shop(startsAt);
+  const whole = isMidnight(startsAt) && isMidnight(endsAt);
+  const last = shop(endsAt).minus({ days: whole ? 1 : 0 });
+  const from = first.toFormat("LLLL d");
+  if (first.hasSame(last, "day")) return from;
+  return `${from} to ${last.toFormat(first.hasSame(last, "month") ? "d" : "LLLL d")}`;
+}

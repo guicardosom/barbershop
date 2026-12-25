@@ -27,7 +27,7 @@ const EXPECTED: Record<string, string[]> = {
   rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   services: ["SELECT", "INSERT", "UPDATE"],
   session: ["SELECT", "INSERT", "DELETE"],
-  time_off: ["SELECT"],
+  time_off: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   user: ["SELECT", "INSERT", "DELETE"],
   verification: [],
   working_hours: ["SELECT", "INSERT", "UPDATE"],

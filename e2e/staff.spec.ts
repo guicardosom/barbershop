@@ -1,58 +1,24 @@
 // Staff sign-in and the owner's account screens, against the production build
 // and the app's limited database login.
-import AxeBuilder from "@axe-core/playwright";
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { BARBER_IDS, bookElsewhere } from "./support/db";
 import { E2E_OWNER_EMAIL } from "./support/env";
-import { alertWithText, chooseService, heading, noHorizontalScroll } from "./support/flow";
-import { calmPages, expect, test } from "./support/test";
+import { alertWithText, chooseService, heading } from "./support/flow";
+import {
+  button,
+  checkScreen,
+  GENERATED,
+  input,
+  link,
+  otherBrowser,
+  shownPassword,
+  signIn,
+  submitSignIn,
+} from "./support/staff";
+import { expect, test } from "./support/test";
 
-const GENERATED = /^([A-Za-z0-9]{4}-){3}[A-Za-z0-9]{4}$/;
 const BARBER_EMAIL = "theo@example.com";
 const ownerPassword = () => process.env.E2E_OWNER_PASSWORD!;
-
-/** The same checks as a11y.spec.ts, at phone and desktop width. */
-async function checkScreen(page: Page) {
-  const size = page.viewportSize()!;
-  for (const width of [1280, 360]) {
-    await page.setViewportSize({ width, height: size.height });
-    await noHorizontalScroll(page);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-      .exclude("nextjs-portal")
-      .analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `axe at ${width}`).toEqual([]);
-  }
-}
-
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
-const input = (page: Page, label: string) => page.getByLabel(label, { exact: true });
-
-async function submitSignIn(page: Page, email: string, password: string) {
-  await input(page, "Email").fill(email);
-  await input(page, "Password").fill(password);
-  await button(page, "Sign in").click();
-}
-
-async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/staff/sign-in");
-  await submitSignIn(page, email, password);
-  await expect(heading(page)).toHaveText("Staff home");
-}
-
-/** A second person, in their own browser. */
-async function otherBrowser(browser: Browser) {
-  const context = await browser.newContext();
-  await calmPages(context);
-  return context.newPage();
-}
-
-async function shownPassword(page: Page) {
-  const text = page.getByText(GENERATED);
-  await expect(text).toBeVisible();
-  return (await text.textContent())!;
-}
 
 async function createTheo(owner: Page) {
   await owner.goto("/staff/accounts");

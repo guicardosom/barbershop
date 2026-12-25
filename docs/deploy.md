@@ -312,6 +312,14 @@ pnpm staff:owner --reset
 
 Barber logins are made by the owner in the app.
 
+## Rolling back past step 7
+
+Fix forward. Do not redeploy a version from before step 7 onto a database that has `0009_barber_day_view`, because the old code does not know the new rows:
+
+- It counts pending and refused time off as time off, so those times cannot be booked.
+- Its email job stops with an error at a "barber is away" email, and the emails queued after it are not sent.
+- It marks the owner's unsent time off emails as skipped.
+
 ## Troubleshooting
 
 - **`/api/health` returns 503:** the app cannot reach the database. Check that `DATABASE_URL` is set for the environment you are visiting, that it is the pooled string, and that it has no extra quotes or spaces. Then redeploy.

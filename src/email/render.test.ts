@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderEmail, type EmailDetails } from "./render";
+import { renderEmail, renderTimeOffRequest, type EmailDetails } from "./render";
 
 const details: EmailDetails = {
   kind: "confirmation",
@@ -66,5 +66,51 @@ describe("renderEmail", () => {
     const late = renderEmail({ ...details, kind: "reminder", sameDay: true });
     expect(late.subject).toContain("is today at 10:00 am");
     expect(late.text).not.toContain("tomorrow");
+  });
+
+  it("offers another barber without saying the booking is cancelled", () => {
+    const email = renderEmail({ ...details, kind: "barber_unavailable", proposedName: "Marco" });
+    expect(email.subject).toBe("Your barber is away: Marco is free at the same time");
+    expect(email.text).toContain("Barber: Dana (away)");
+    expect(email.text).toContain("Offered: Marco, same time");
+    expect(email.text).toContain("Marco is free at the same time.");
+    // No cut-off for these: the deadline is the appointment itself.
+    expect(email.text).toContain("until Tuesday, January 5 at 10:00 am (Toronto time).");
+    expect(email.text).toContain("Open my booking: https://example.com/book/manage/abc");
+  });
+
+  it("asks for another time when nobody is free", () => {
+    const email = renderEmail({ ...details, kind: "barber_unavailable" });
+    expect(email.subject).toBe("Your barber is away: please pick another time");
+    expect(email.text).toContain("Open your booking to pick another time, or cancel.");
+    expect(email.text).not.toContain("Offered:");
+  });
+});
+
+describe("renderTimeOffRequest", () => {
+  it("names the barber and the dates, with the link", () => {
+    const email = renderTimeOffRequest({
+      barberName: "Dana <b>",
+      startsAt: new Date("2027-01-05T15:00:00Z"),
+      endsAt: new Date("2027-01-05T17:00:00Z"),
+      url: "https://example.com/staff/time-off",
+    });
+    expect(email.subject).toBe("Time off request: Dana <b>, January 5");
+    expect(email.text).toContain("From: Tuesday, January 5");
+    expect(email.text).toContain("Time: 10:00 am – 12:00 pm");
+    expect(email.text).toContain("Review request: https://example.com/staff/time-off");
+    expect(email.html).toContain("Dana &lt;b&gt;");
+  });
+
+  it("names whole days by their first and last", () => {
+    const email = renderTimeOffRequest({
+      barberName: "Dana",
+      startsAt: new Date("2027-01-08T05:00:00Z"),
+      endsAt: new Date("2027-01-10T05:00:00Z"),
+      url: "https://example.com/staff/time-off/1",
+    });
+    expect(email.subject).toBe("Time off request: Dana, January 8 to 9");
+    expect(email.text).toContain("To: Saturday, January 9");
+    expect(email.text).toContain("Time: Whole days");
   });
 });

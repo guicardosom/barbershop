@@ -1,6 +1,6 @@
 // Database reads for booking. Each works on the app's pool or inside a
 // transaction. Only the columns booking needs are read.
-import { and, asc, count, eq, gt, gte, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, lt, ne, notInArray, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type * as schema from "../db/schema";
 import {
@@ -55,6 +55,22 @@ const offersService = (serviceId: string) => sql`EXISTS (
   SELECT 1 FROM ${barberServices}
   WHERE ${barberServices.barberId} = ${barbers.id}
     AND ${barberServices.serviceId} = ${serviceId}
+)`;
+
+/** Appointments in these states take no time: their slot is free again. */
+export const holdsTime = notInArray(appointments.status, ["cancelled", "no_show"]);
+
+/**
+ * Whether approved time off of the appointment's barber overlaps it. For a
+ * booked online appointment that has not started, this means it needs a new
+ * barber (docs/decisions.md, D-95). Worked out, never stored.
+ */
+export const inApprovedTimeOff = sql<boolean>`EXISTS (
+  SELECT 1 FROM ${timeOff}
+  WHERE ${timeOff.barberId} = ${appointments.barberId}
+    AND ${timeOff.status} = 'approved'
+    AND ${timeOff.startsAt} < ${appointments.endsAt}
+    AND ${timeOff.endsAt} > ${appointments.startsAt}
 )`;
 
 /** Leaves out the appointment being moved, so it does not block itself. */
@@ -132,7 +148,40 @@ export async function lockBarber(tx: Tx, barberId: string, serviceId: string) {
   return Boolean(row?.active && row.offers);
 }
 
-/** Working hours, time off and live appointments that touch the shop day. */
+/**
+ * Locks the barber's row for a transaction that is not about one service:
+ * time off and changes to a visit (D-32).
+ */
+export async function lockBarberRow(tx: Tx, barberId: string) {
+  const [row] = await tx
+    .select({ id: barbers.id, name: barbers.name, active: barbers.active })
+    .from(barbers)
+    .where(eq(barbers.id, barberId))
+    .for("update");
+  return row;
+}
+
+/** One appointment by id, for staff. With `lock`, held until the transaction ends. */
+export async function findAppointment(db: Executor, id: string, lock = false) {
+  if (lock) await lockAppointments(db, eq(appointments.id, id));
+  const query = db
+    .select({
+      id: appointments.id,
+      barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
+      source: appointments.source,
+      status: appointments.status,
+      startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
+      unavailable: inApprovedTimeOff,
+    })
+    .from(appointments)
+    .where(eq(appointments.id, id));
+  const [row] = await query;
+  return row;
+}
+
+/** Working hours, approved time off and appointments that touch the shop day. */
 export async function barberDay(
   tx: Executor,
   barberId: string,
@@ -149,7 +198,12 @@ export async function barberDay(
     .select({ startsAt: timeOff.startsAt, endsAt: timeOff.endsAt })
     .from(timeOff)
     .where(
-      and(eq(timeOff.barberId, barberId), lt(timeOff.startsAt, day.end), gt(timeOff.endsAt, day.start)),
+      and(
+        eq(timeOff.barberId, barberId),
+        eq(timeOff.status, "approved"),
+        lt(timeOff.startsAt, day.end),
+        gt(timeOff.endsAt, day.start),
+      ),
     );
   const booked = await tx
     .select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt })
@@ -157,13 +211,22 @@ export async function barberDay(
     .where(
       and(
         eq(appointments.barberId, barberId),
-        ne(appointments.status, "cancelled"),
+        holdsTime,
         lt(appointments.startsAt, day.end),
         gt(appointments.endsAt, day.start),
         notThe(ignoreAppointmentId),
       ),
     );
   return { hours, timeOff: off, appointments: booked };
+}
+
+/**
+ * Locks in a statement of its own. A statement that waits for a row lock still
+ * sees other tables as they were before the wait, so `unavailable`, read in the
+ * same one, could miss time off approved by whoever held the lock.
+ */
+async function lockAppointments(db: Executor, where: SQL) {
+  await db.select({ id: appointments.id }).from(appointments).where(where).for("update");
 }
 
 export async function findBySubmission(db: Executor, submissionId: string) {
@@ -174,6 +237,7 @@ export async function findBySubmission(db: Executor, submissionId: string) {
       serviceId: appointments.serviceId,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      walkInName: appointments.walkInName,
       customerName: customers.name,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -189,6 +253,7 @@ export async function findBySubmission(db: Executor, submissionId: string) {
  * the appointment row is held until the transaction ends.
  */
 export async function findByManageTokenHash(db: Executor, tokenHash: string, lock = false) {
+  if (lock) await lockAppointments(db, eq(appointments.manageTokenHash, tokenHash));
   const query = db
     .select({
       id: appointments.id,
@@ -197,9 +262,26 @@ export async function findByManageTokenHash(db: Executor, tokenHash: string, loc
       status: appointments.status,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      /** Its barber will be away (see inApprovedTimeOff). */
+      unavailable: inApprovedTimeOff,
     })
     .from(appointments)
     .where(eq(appointments.manageTokenHash, tokenHash));
-  const [row] = await (lock ? query.for("update") : query);
+  const [row] = await query;
   return row;
+}
+
+/** The active services one barber does, in the order customers see them. */
+export async function listServicesOfBarber(db: Executor, barberId: string) {
+  return db
+    .select({
+      id: services.id,
+      name: services.name,
+      durationMinutes: services.durationMinutes,
+      priceCents: services.priceCents,
+    })
+    .from(barberServices)
+    .innerJoin(services, eq(services.id, barberServices.serviceId))
+    .where(and(eq(barberServices.barberId, barberId), eq(services.active, true)))
+    .orderBy(asc(services.sortOrder), asc(services.name));
 }
