@@ -8,6 +8,9 @@ export const GENERATED = /^([A-Za-z0-9]{4}-){3}[A-Za-z0-9]{4}$/;
 
 /** The same checks as a11y.spec.ts, at phone and desktop width. */
 export async function checkScreen(page: Page) {
+  // A server action that renews the session re-renders the page, and the title
+  // is missing for a moment. A page with none at all still fails here.
+  await expect(page).toHaveTitle(/\S/);
   const size = page.viewportSize()!;
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: size.height });
