@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: Dec 24, 2026 (through the step 6 backend)
+Last updated: Dec 25, 2026 (through the step 7 server logic)
 
 Every decision made for this project, with why it was made and what it costs. `docs/plan.md` says what to build and in what order, `docs/architecture.md` shows how the code is laid out, and this file says why it is that way.
 
@@ -57,7 +57,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-27 | Weekdays follow Luxon: 1 to 7, Monday = 1 | 2 | Active |
 | D-28 | Breaks are gaps between working-hours rows | 2 | Active |
 | D-29 | Appointment status values | 2 | Active |
-| D-30 | Double booking is stopped by a PostgreSQL exclusion constraint | 2 | Active |
+| D-30 | Double booking is stopped by a PostgreSQL exclusion constraint | 2 | Replaced by D-93 |
 | D-31 | Walk-ins are appointments | 2 | Active |
 | D-32 | Time off is checked under a barber row lock | 3 | Active |
 | D-33 | One customer row per booking | 2 | Active |
@@ -65,6 +65,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-35 | UUID keys; deactivate, never delete | 2 | Active |
 | D-36 | `barbers.user_id` is a nullable text column | 2 | Active |
 | D-37 | Services have a `sort_order` | 4 | Active |
+| D-93 | A no-show frees its time | 7 | Active |
 
 **Booking rules**
 
@@ -77,6 +78,10 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-42 | A repeat submit returns the first booking | 3 | Active |
 | D-43 | A time that was never a slot is "time not offered" | 3 | Active |
 | D-83 | A reschedule changes the time and barber only | 5 | Active |
+| D-94 | Time off is requested by the barber and approved by the owner | 7 | Active |
+| D-95 | The shop never cancels; it offers another barber | 7 | Active |
+| D-96 | No cut-off when the barber will be away | 7 | Active |
+| D-97 | Walk-ins are for today, and can be removed | 7 | Active |
 
 **Email**
 
@@ -108,6 +113,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-90 | Staff sign-in is rate limited and logs nothing | 6 | Active |
 | D-91 | Staff pages move by full page loads | 6 | Active |
 | D-92 | The login row is locked while a password is used or changed | 6 | Active |
+| D-98 | Staff see a phone number, and an email only when there is none | 7 | Active |
 
 **Booking screens**
 
@@ -188,7 +194,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 - **Step:** 1 · **Status:** Active
 
 ### D-05 Cancel or reschedule online until 2 hours before
-- **Decision:** customers can cancel or reschedule online until 2 hours before the appointment. Exactly 2 hours before is still allowed. It is checked again after the rows are locked.
+- **Decision:** customers can cancel or reschedule online until 2 hours before the appointment. Exactly 2 hours before is still allowed. It is checked again after the rows are locked. The cut-off does not apply when the barber will be away (D-96).
 - **Step:** 5 · **Status:** Active
 
 ### D-06 One reminder email each morning
@@ -312,13 +318,13 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 2 · **Status:** Active
 
 ### D-29 Appointment status values
-- **Decision:** `booked`, `cancelled`, `completed`, `no_show`. The exclusion constraint ignores only `cancelled`, so a cancelled slot reopens.
+- **Decision:** `booked`, `cancelled`, `completed`, `no_show`. A `cancelled` or `no_show` slot reopens (D-93).
 - **Step:** 2 · **Status:** Active
 
 ### D-30 Double booking is stopped by a PostgreSQL exclusion constraint
 - **Decision:** `EXCLUDE USING gist (barber_id WITH =, tstzrange(starts_at, ends_at, '[)') WITH &&) WHERE (status <> 'cancelled')`, with the `btree_gist` extension. Ranges are half-open, so back-to-back bookings (10:00 to 10:30 and 10:30 to 11:00) are allowed.
 - **Tradeoff:** the rule is hand-written SQL that Drizzle does not generate (`drizzle/0001_appointments_no_overlap.sql`).
-- **Step:** 2 · **Status:** Active
+- **Step:** 2 · **Status:** Replaced by D-93
 
 ### D-31 Walk-ins are appointments
 - **Decision:** walk-ins are appointments with `source = 'walk_in'`, an optional customer and a free-text walk-in name for the barber day view. A check constraint requires an `online` appointment to have a customer. The same overlap rule protects walk-ins.
@@ -326,7 +332,7 @@ The choices favour a small demo that one person can build and run for free, whil
 
 ### D-32 Time off is checked under a barber row lock
 - **Decision:** time off is not covered by the overlap rule, because it lives in another table. Step 3 checks it inside the booking transaction, after locking the barber's row (`SELECT ... FOR UPDATE`). Every transaction that adds or moves an appointment, or adds time off, takes this lock before it checks, so a booking and time off created at the same moment cannot both succeed unnoticed.
-- **Tradeoff:** bookings for the same barber wait for each other, and a code path that skips the lock brings the race back. In step 7, when a barber adds time off over existing appointments, the app must warn and ask what to do, never silently allow it.
+- **Tradeoff:** bookings for the same barber wait for each other, and a code path that skips the lock brings the race back. Time off over existing appointments is never silently allowed: the owner sees them before approving (D-94).
 - **Step:** 3 · **Status:** Active
 
 ### D-33 One customer row per booking
@@ -353,6 +359,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Why:** without it the services would come out alphabetical, with Beard trim first.
 - **Tradeoff:** a migration, and on production a seed run to set the values after the migration. The checklist in `.github/pull_request_template.md` lists it.
 - **Step:** 4 · **Status:** Active
+
+### D-93 A no-show frees its time
+- **Decision:** as D-30, but the exclusion constraint ignores `no_show` as well as `cancelled`: `WHERE (status NOT IN ('cancelled','no_show'))` (migration `0009`). Availability ignores both too.
+- **Why:** the chair is empty, so the barber can take a walk-in in that time.
+- **Tradeoff:** undoing a no-show is refused once something else fills the time. Hand-written SQL, as before.
+- **Step:** 7 · **Status:** Active
 
 ## Booking rules
 
@@ -388,10 +400,33 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Tradeoff:** changing service takes two actions, and the old slot is given up first.
 - **Step:** 5 · **Status:** Active
 
+### D-94 Time off is requested by the barber and approved by the owner
+- **Decision:** a barber's request is `pending` and closes no slots, so customers can still book. Only `approved` time off counts. The owner is emailed about each new request and approves or refuses it. A barber can withdraw a request; only the owner removes approved time off. The owner can enter time off for a barber (a sick call), or for themselves if they are a barber, approved at once. Approval saves nothing unless the owner was shown exactly the bookings it affects.
+- **Why:** time off changes what customers were promised, so one person decides it.
+- **Tradeoff:** even a short break needs approval. Bookings can land while a request waits. Until there is a sending domain (D-82) the owner gets the email only if their account uses the Resend account's address; the request shows in the app either way.
+- **Step:** 7 · **Status:** Active
+
+### D-95 The shop never cancels; it offers another barber
+- **Decision:** approving time off cancels and moves nothing. Each affected online booking is emailed that the barber is not available, naming a barber who is free at the same time (ranked as in D-40), or asking for another time if nobody is. The customer accepts, picks something else or cancels by their private link. Until then the booking shows as needing a new barber. That state is worked out (booked, not started, overlapped by the barber's approved time off), never stored. The owner can move it to a free barber at the same time, after trying to reach the customer; a booking changed since the screen showed it is not moved. The offered barber is checked again before the email's first try. No reminder goes out meanwhile.
+- **Why:** only the customer gives up a booking.
+- **Tradeoff:** with no answer and nobody free, the booking stays and the customer finds out at the shop. The offered barber is not held. Removing the time off later sends no second email.
+- **Step:** 7 · **Status:** Active
+
+### D-96 No cut-off when the barber will be away
+- **Decision:** such a booking can be changed or cancelled online until it starts, not 2 hours before. Keeping the same time also skips the booking window (D-39).
+- **Why:** the shop caused the change, often at short notice.
+- **Step:** 7 · **Status:** Active
+
+### D-97 Walk-ins are for today, and can be removed
+- **Decision:** staff add a walk-in for today, with a service that barber offers, an optional name and the service's price. Never over another appointment. Staff type the time as text. A form sent again with other details adds nothing and says what was saved. Outside working hours or during time off it asks first, then saves. A walk-in can be removed, which marks it `cancelled`; an online booking cannot be removed by staff.
+- **Why:** the customer is already in the chair, and a mistake must not block the time.
+- **Tradeoff:** phone bookings for a later day are not possible.
+- **Step:** 7 · **Status:** Active
+
 ## Email
 
 ### D-79 Emails are queued in the database
-- **Decision:** the booking, cancel or reschedule writes a row in `emails` in the same transaction. It is sent after the response, and the daily job sends whatever is still waiting. A sender claims the row for 5 minutes and sends with an idempotency key, so it is not sent twice. An email is given up after 5 attempts or once the appointment has started; a used-up quota or a refused API key stops the run without counting an attempt. A row holds no address and no text.
+- **Decision:** the booking, cancel or reschedule writes a row in `emails` in the same transaction, as do a time off request and its approval (D-94, D-95). It is sent after the response, and the daily job sends whatever is still waiting. A sender claims the row for 5 minutes and sends with an idempotency key, so it is not sent twice. An email is given up after 5 attempts or once the appointment has started; a used-up quota or a refused API key stops the run without counting an attempt. A row holds no address and no text.
 - **Why:** a failed send never loses a booking, and nothing is forgotten if the server stops between the two.
 - **Tradeoff:** a table to run, and a failed email waits up to a day (C-07 is the larger answer). A retry more than 24 hours after a send whose answer was lost could send a second copy.
 - **Step:** 5 · **Status:** Active
@@ -506,6 +541,11 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Why:** without it, a sign-in that had checked the old password could keep its session after a reset, a password change could overwrite one, and a failed change could be half saved.
 - **Tradeoff:** a database connection is held while the password is checked, and Better Auth is set up again for each of these requests.
 - **Step:** 6 · **Status:** Active
+
+### D-98 Staff see a phone number, and an email only when there is none
+- **Decision:** the day view shows the customer's name and phone. The email address is shown only to the owner, on a booking that needs a new barber and has no phone number.
+- **Why:** phone is optional, and that booking still has to be reached.
+- **Step:** 7 · **Status:** Active
 
 ## Booking screens
 

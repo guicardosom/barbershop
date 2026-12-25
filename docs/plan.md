@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 24, 2026
+Last updated: Dec 25, 2026
 
 ## Goal and users
 
@@ -9,8 +9,8 @@ Customers of a barbershop book a haircut online in under a minute, and the shop 
 | User     | What they need                                        | Login                             |
 |----------|-------------------------------------------------------|-----------------------------------|
 | Customer | Book, cancel or reschedule from a phone               | None (guest, with a private link) |
-| Barber   | See the day’s schedule, block time off, mark no-shows | Yes                               |
-| Owner    | Manage services, prices, barbers, hours and reports   | Yes                               |
+| Barber   | See the day’s schedule, request time off, add walk-ins, mark no-shows | Yes               |
+| Owner    | Approve time off, manage services, prices, barbers, hours and reports | Yes               |
 
 ## Main features and scope
 
@@ -57,7 +57,7 @@ These are the version 1 behaviours to build and test.
 | F6  | Send a confirmation immediately and, each morning, a reminder for the next day’s appointments; retry failed emails |
 | F7  | Let customers cancel or reschedule by private link until 2 hours before                                            |
 | F8  | Restrict barbers to their own schedule and give the owner full access; the owner creates, resets and deletes barber logins, and staff change their own password |
-| F9  | Let barbers add walk-ins, block time and mark done or no-show                                                      |
+| F9  | Let barbers add walk-ins, request time off and mark done or no-show; the owner approves time off, and the shop never cancels a booking: affected customers are offered another barber |
 | F10 | Let the owner create, edit and deactivate services and barbers, and set hours                                      |
 
 ## Non-functional requirements
@@ -109,10 +109,10 @@ Each technology is a recorded decision with its reasons and tradeoffs: see `docs
 | Barber        | name, linked user, active                                          |
 | BarberService | barber, service                                                    |
 | WorkingHours  | barber, weekday, start, end                                        |
-| TimeOff       | barber, start, end, reason                                         |
+| TimeOff       | barber, start, end, reason, status                                 |
 | Customer      | name, email, phone                                                 |
 | Appointment   | barber, service, customer (optional), walk-in name, source, start, end, status, price, manage token hash |
-| Email         | appointment, kind, appointment start, status, attempts, previous start and barber                             |
+| Email         | appointment or time off request, kind, start, status, attempts, previous start and barber, proposed barber    |
 | User, Session, Account, Verification | staff logins (Better Auth): name, email, role, sessions, password hash |
 
 A PostgreSQL exclusion constraint on barber and time range enforces F4 in the database. It goes in as a hand-written SQL migration, since the ORM does not generate it.
@@ -174,7 +174,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 4. Build the private-link page to cancel or reschedule, up to 2 hours before (F7).
 5. Add the daily Vercel Cron job for reminders and retries, callable only by the scheduler.
 
-### Step 6: Staff login (in review)
+### Step 6: Staff login (done)
 
 1. Set up Better Auth and add the foreign key from `barbers.user_id`.
 2. Create the owner's account with a script, with no public sign-up.
@@ -183,12 +183,16 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 5. Staff change their own password. A new password from the owner is shown once on screen; nothing is emailed.
 6. Screens: sign in, a simple staff page, barber accounts and change password.
 
-### Step 7: Barber day view
+### Step 7: Barber day view (done)
 
-1. Show today's appointments.
-2. Add walk-ins.
-3. Block time off, taking the same barber row lock as booking, and warning and asking what to do if it covers existing appointments.
-4. Mark visits done or no-show (F9).
+1. Show a day's appointments, today first.
+2. Add walk-ins for today, and remove one added by mistake.
+3. Barbers request time off; the owner is emailed and approves or refuses. Approval takes the same barber row lock as booking.
+4. The shop never cancels: affected customers are offered another barber and answer by their private link. The owner can move a booking that got no answer.
+5. Mark visits done or no-show (F9).
+6. Screens: day view, walk-in, time off, the manage page's offer and the two new emails.
+
+Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, from a time on the first day to a time on the last.
 
 ### Step 8: Owner management
 

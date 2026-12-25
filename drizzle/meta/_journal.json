@@ -64,6 +64,13 @@
       "when": 1798159234578,
       "tag": "0008_staff_login",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798235091083,
+      "tag": "0009_barber_day_view",
+      "breakpoints": true
     }
   ]
 }

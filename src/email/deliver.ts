@@ -5,10 +5,11 @@ import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { shopDay } from "../booking/availability";
 import { CHANGE_CUTOFF_HOURS } from "../booking/config";
 import { manageToken } from "../booking/manage-token";
-import type { Db } from "../booking/queries";
-import { appointments, barbers, customers, emails, services } from "../db/schema";
-import { renderEmail } from "./render";
-import type { Send } from "./resend";
+import { inApprovedTimeOff, type Db } from "../booking/queries";
+import { findReplacements } from "../booking/replacement";
+import { appointments, barbers, customers, emails, services, timeOff, user } from "../db/schema";
+import { renderEmail, renderTimeOffRequest } from "./render";
+import type { Send, SendOutcome } from "./resend";
 
 /** With the daily job, about five days of trying. */
 export const MAX_ATTEMPTS = 5;
@@ -70,8 +71,71 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
       .where(and(eq(emails.id, id), eq(emails.status, "pending")));
   };
 
+  const record = async (outcome: SendOutcome): Promise<Delivery> => {
+    switch (outcome.kind) {
+      case "sent":
+        // A change made while it was being sent has skipped it: that stays, and
+        // `sentAt` records that it went out all the same.
+        await db
+          .update(emails)
+          .set({
+            status: sql`CASE WHEN ${emails.status} = 'pending' THEN 'sent'::email_status ELSE ${emails.status} END`,
+            claimedUntil: null,
+            sentAt: deps.now(),
+            lastError: null,
+          })
+          .where(eq(emails.id, id));
+        return "sent";
+      case "blocked":
+        // Not this email's fault, so the attempt is not counted.
+        await release({ attempts: claimed.attempts - 1, lastError: outcome.code });
+        return "blocked";
+      case "retry":
+        if (claimed.attempts < MAX_ATTEMPTS) {
+          await release({ lastError: outcome.code });
+          return "pending";
+        }
+        await release({ status: "failed", lastError: outcome.code });
+        return "failed";
+      case "failed":
+        await release({ status: "failed", lastError: outcome.code });
+        return "failed";
+    }
+  };
+  const skip = async (): Promise<Delivery> => {
+    await finish({ status: "skipped" });
+    return "skipped";
+  };
+  // Every retry of one email has the same key.
+  const key = `email/${id}`;
+
+  // To an owner, about a request that may have been decided since.
+  if (claimed.timeOffId) {
+    const [request] = await db
+      .select({
+        status: timeOff.status,
+        startsAt: timeOff.startsAt,
+        endsAt: timeOff.endsAt,
+        barberName: barbers.name,
+      })
+      .from(timeOff)
+      .innerJoin(barbers, eq(barbers.id, timeOff.barberId))
+      .where(eq(timeOff.id, claimed.timeOffId));
+    const [owner] = await db
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.id, claimed.recipientUserId!));
+    if (!request || !owner || request.status !== "pending" || request.endsAt <= now) return skip();
+    const content = renderTimeOffRequest({ ...request, url: `${deps.baseUrl}/staff/time-off/${claimed.timeOffId}` });
+    return record(await deps.send({ ...content, to: owner.email, idempotencyKey: key }));
+  }
+
+  const appointmentId = claimed.appointmentId!;
   const [row] = await db
     .select({
+      unavailable: inApprovedTimeOff,
+      barberId: appointments.barberId,
+      serviceId: appointments.serviceId,
       status: appointments.status,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
@@ -84,23 +148,27 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
     .innerJoin(services, eq(services.id, appointments.serviceId))
     .innerJoin(barbers, eq(barbers.id, appointments.barberId))
     .innerJoin(customers, eq(customers.id, appointments.customerId))
-    .where(eq(appointments.id, claimed.appointmentId));
+    .where(eq(appointments.id, appointmentId));
 
   const expected = claimed.kind === "cancelled" ? "cancelled" : "booked";
   if (
     !row ||
     row.status !== expected ||
     row.startsAt.getTime() !== claimed.startsAt.getTime() ||
-    row.startsAt <= now
+    row.startsAt <= now ||
+    // No reminder for a visit that still needs a new barber, and no "your
+    // barber is away" once that is no longer true.
+    (claimed.kind === "reminder" && row.unavailable) ||
+    (claimed.kind === "barber_unavailable" &&
+      (!row.unavailable || row.barberId !== claimed.previousBarberId))
   ) {
-    await finish({ status: "skipped" });
-    return "skipped";
+    return skip();
   }
 
   const url =
     claimed.kind === "cancelled"
       ? `${deps.baseUrl}/book`
-      : `${deps.baseUrl}/book/manage/${manageToken(claimed.appointmentId, deps.secret)}`;
+      : `${deps.baseUrl}/book/manage/${manageToken(appointmentId, deps.secret)}`;
   // Only a "rescheduled" email says where the booking moved from.
   let previous: { startsAt: Date; barberName: string } | undefined;
   if (claimed.previousStartsAt && claimed.previousBarberId) {
@@ -112,11 +180,32 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
   }
 
   const sameDay = shopDay(now).start.getTime() === shopDay(row.startsAt).start.getTime();
+  let proposedBarberId = claimed.proposedBarberId;
+  // Before the first try, check the offer still stands. A retry must be the same
+  // email under the same key, so it keeps what was offered.
+  if (claimed.kind === "barber_unavailable" && claimed.attempts === 1) {
+    const free = await findReplacements(db, { ...row, id: appointmentId }, now);
+    if (!free.some((b) => b.id === proposedBarberId)) {
+      proposedBarberId = free[0]?.id ?? null;
+      await db.update(emails).set({ proposedBarberId }).where(eq(emails.id, id));
+    }
+  }
+  let proposedName: string | undefined;
+  if (proposedBarberId) {
+    const [barber] = await db
+      .select({ name: barbers.name })
+      .from(barbers)
+      .where(eq(barbers.id, proposedBarberId));
+    proposedName = barber?.name;
+  }
+
   const content = renderEmail({
     ...row,
-    kind: claimed.kind,
+    // Only a row about a time off request has that kind, and it left above.
+    kind: claimed.kind as Exclude<typeof claimed.kind, "time_off_request">,
     url,
     previous,
+    proposedName,
     // From when it was queued, not now: a retry under the same idempotency key
     // must be the same email.
     changesClosed:
@@ -125,38 +214,8 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
   });
   // A reminder retried on the day says "today", so it is a different email and
   // needs its own key.
-  const idempotencyKey = sameDay && claimed.kind === "reminder" ? `email/${id}/today` : `email/${id}`;
-  const outcome = await deps.send({ ...content, to: row.email, idempotencyKey });
-
-  switch (outcome.kind) {
-    case "sent":
-      // A change made while it was being sent has skipped it: that stays, and
-      // `sentAt` records that it went out all the same.
-      await db
-        .update(emails)
-        .set({
-          status: sql`CASE WHEN ${emails.status} = 'pending' THEN 'sent'::email_status ELSE ${emails.status} END`,
-          claimedUntil: null,
-          sentAt: deps.now(),
-          lastError: null,
-        })
-        .where(eq(emails.id, id));
-      return "sent";
-    case "blocked":
-      // Not this email's fault, so the attempt is not counted.
-      await release({ attempts: claimed.attempts - 1, lastError: outcome.code });
-      return "blocked";
-    case "retry":
-      if (claimed.attempts < MAX_ATTEMPTS) {
-        await release({ lastError: outcome.code });
-        return "pending";
-      }
-      await release({ status: "failed", lastError: outcome.code });
-      return "failed";
-    case "failed":
-      await release({ status: "failed", lastError: outcome.code });
-      return "failed";
-  }
+  const idempotencyKey = sameDay && claimed.kind === "reminder" ? `${key}/today` : key;
+  return record(await deps.send({ ...content, to: row.email, idempotencyKey }));
 }
 
 export type DeliverySummary = Record<Delivery, number>;

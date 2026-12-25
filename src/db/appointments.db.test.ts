@@ -153,21 +153,27 @@ describe("appointments double-booking rule", () => {
     ).toBeUndefined();
   });
 
-  it.each(["completed", "no_show"] as const)(
-    "still blocks the slot for a %s appointment",
-    async (status) => {
-      await db.insert(appointments).values(
-        booking(barberA, "2027-03-10T15:00:00Z", "2027-03-10T15:30:00Z", {
-          status,
-        }),
-      );
-      expect(
-        await insertError(
-          booking(barberA, "2027-03-10T15:10:00Z", "2027-03-10T15:40:00Z"),
-        ),
-      ).toBe(EXCLUSION_VIOLATION);
-    },
-  );
+  it("still blocks the slot for a completed appointment", async () => {
+    await db.insert(appointments).values(
+      booking(barberA, "2027-03-10T15:00:00Z", "2027-03-10T15:30:00Z", {
+        status: "completed",
+      }),
+    );
+    expect(
+      await insertError(booking(barberA, "2027-03-10T15:10:00Z", "2027-03-10T15:40:00Z")),
+    ).toBe(EXCLUSION_VIOLATION);
+  });
+
+  it("ignores a no-show, so its time can be used again", async () => {
+    await db.insert(appointments).values(
+      booking(barberA, "2027-03-10T15:00:00Z", "2027-03-10T15:30:00Z", {
+        status: "no_show",
+      }),
+    );
+    expect(
+      await insertError(booking(barberA, "2027-03-10T15:10:00Z", "2027-03-10T15:40:00Z")),
+    ).toBeUndefined();
+  });
 
   it("lets different barbers work at the same time", async () => {
     await db

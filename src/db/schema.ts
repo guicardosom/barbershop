@@ -39,9 +39,15 @@ export const emailKind = pgEnum("email_kind", [
   "reminder",
   "rescheduled",
   "cancelled",
+  // To a customer whose barber will be away at their time.
+  "barber_unavailable",
+  // To the owner, about a barber's request.
+  "time_off_request",
 ]);
 
 export const emailStatus = pgEnum("email_status", ["pending", "sent", "failed", "skipped"]);
+
+export const timeOffStatus = pgEnum("time_off_status", ["pending", "approved", "rejected"]);
 
 export const staffRole = pgEnum("staff_role", ["owner", "barber"]);
 
@@ -210,6 +216,8 @@ export const timeOff = pgTable(
     startsAt: instant("starts_at").notNull(),
     endsAt: instant("ends_at").notNull(),
     reason: text("reason"),
+    // Only approved time off closes slots. A barber's request is "pending".
+    status: timeOffStatus("status").notNull().default("approved"),
     ...timestamps(),
   },
   (t) => [
@@ -261,7 +269,8 @@ export const appointments = pgTable(
     // double tap or a retried request finds the first booking instead of
     // making a second (docs/decisions.md, D-42), and gets its manage
     // token back. Only the hash is stored, so someone who read the database
-    // cannot replay a submission id to get that token. Walk-ins have none.
+    // cannot replay a submission id to get that token. A walk-in stores one
+    // too, against a double tap; it has no token to give back.
     submissionHash: text("submission_hash").unique("appointments_submission_hash_key"),
     ...timestamps(),
   },
@@ -307,21 +316,30 @@ export const rateLimits = pgTable(
 
 // The email queue. A row is written in the same transaction as the change it
 // reports, so a failed send never loses a booking and can be retried. It holds
-// no address and no text: those are built from the appointment when sending.
+// no address and no text: those are built when sending. A row is about an
+// appointment (to the customer) or a time off request (to an owner).
 export const emails = pgTable(
   "emails",
   {
     id: id(),
-    appointmentId: uuid("appointment_id")
-      .notNull()
-      .references(() => appointments.id, { onDelete: "restrict" }),
+    appointmentId: uuid("appointment_id").references(() => appointments.id, {
+      onDelete: "restrict",
+    }),
+    // A withdrawn request takes its unsent email with it.
+    timeOffId: uuid("time_off_id").references(() => timeOff.id, { onDelete: "cascade" }),
+    recipientUserId: text("recipient_user_id").references(() => user.id, { onDelete: "cascade" }),
     kind: emailKind("kind").notNull(),
-    // The appointment time this email is about. If the booking has moved since,
-    // the email is stale and is not sent.
+    // The appointment (or time off) start this email is about. If the booking
+    // has moved since, the email is stale and is not sent.
     startsAt: instant("starts_at").notNull(),
     // For a "rescheduled" email: the time and barber the booking moved from.
+    // For "barber_unavailable": the barber who will be away.
     previousStartsAt: instant("previous_starts_at"),
     previousBarberId: uuid("previous_barber_id").references(() => barbers.id, {
+      onDelete: "restrict",
+    }),
+    // For "barber_unavailable": who is offered instead, if anyone is free.
+    proposedBarberId: uuid("proposed_barber_id").references(() => barbers.id, {
       onDelete: "restrict",
     }),
     status: emailStatus("status").notNull().default("pending"),
@@ -335,6 +353,11 @@ export const emails = pgTable(
   },
   (t) => [
     check("emails_attempts_not_negative", sql`${t.attempts} >= 0`),
+    check(
+      "emails_one_subject",
+      sql`(${t.appointmentId} IS NOT NULL AND ${t.timeOffId} IS NULL AND ${t.recipientUserId} IS NULL)
+        OR (${t.appointmentId} IS NULL AND ${t.timeOffId} IS NOT NULL AND ${t.recipientUserId} IS NOT NULL)`,
+    ),
     uniqueIndex("emails_one_reminder_key")
       .on(t.appointmentId, t.startsAt)
       .where(sql`${t.kind} = 'reminder'`),
