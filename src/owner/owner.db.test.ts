@@ -151,6 +151,45 @@ describe("a change that leaves a booking without its barber", () => {
     expect(await offers()).toHaveLength(1);
   });
 
+  it("refuses a booking that waited while the service was being taken off the barber", async () => {
+    const change = await pool.connect();
+    try {
+      await change.query("BEGIN");
+      await change.query("SELECT 1 FROM barbers WHERE id = $1 FOR UPDATE", [ana]);
+      await change.query("DELETE FROM barber_services WHERE barber_id = $1", [ana]);
+      const booking = createBooking(
+        { serviceId: haircut, barberId: ana, startsAt: AT_15, submissionId: randomUUID(), name: "Sam", email: "sam@example.com" },
+        { db: app.db, now: () => NOW, secret },
+      );
+      // Until it waits for the barber's row.
+      await expect
+        .poll(async () => (await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'")).rowCount)
+        .toBeGreaterThan(0);
+      await change.query("COMMIT");
+      expect((await booking).ok).toBe(false);
+    } finally {
+      change.release();
+    }
+  });
+
+  it("replaces an unsent offer instead of adding a second one", async () => {
+    await book();
+    await confirmed((seen) => setBarberActive({ barberId: ana, active: false, seen }, boss, deps()));
+    await setBarberActive({ barberId: ana, active: true }, boss, deps());
+    await confirmed((seen) => setBarberActive({ barberId: ana, active: false, seen }, boss, deps()));
+    expect((await offers()).map((e) => e.status)).toEqual(["skipped", "pending"]);
+  });
+
+  it("offers nobody for a service that can no longer be moved online", async () => {
+    await book();
+    await setServiceActive({ serviceId: haircut, active: false }, boss, deps());
+    const affected = await confirmed((seen) => setBarberActive({ barberId: ana, active: false, seen }, boss, deps()));
+    expect(affected).toMatchObject([{ replacement: null, cancelOnly: true }]);
+    const email = (await send()).find((e) => e.subject.startsWith("Your barber"))!;
+    expect(email.subject).toBe("Your barber is not available");
+    expect(email.text).not.toContain("Ben");
+  });
+
   it("saves nothing when the list has grown since it was shown", async () => {
     const first = await book(AT_15);
     await book(AT_10);

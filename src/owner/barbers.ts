@@ -224,7 +224,9 @@ export async function setBarberServices(
   if (!serviceIds.every((id) => active.includes(id))) return { ok: false, reason: "invalid_input" };
 
   return changeBarber("Saving the barber's services", deps, barberId, seen, async (tx) => {
-    const dropped = active.filter((id) => !serviceIds.includes(id));
+    // Read again and held: one deactivated meanwhile must keep its barbers.
+    const still = await tx.select({ id: services.id }).from(services).where(eq(services.active, true)).for("share");
+    const dropped = still.map((s) => s.id).filter((id) => !serviceIds.includes(id));
     if (dropped.length > 0) {
       await tx
         .delete(barberServices)
@@ -260,7 +262,13 @@ export async function setBarberHours(
   });
 }
 
-export type DeleteLoginResult = DeleteResult | Exclude<Refusal, { reason: "not_found" }> | Unconfirmed;
+type Deleted = Extract<DeleteResult, { status: "deleted" }>;
+
+export type DeleteLoginResult =
+  | Exclude<DeleteResult, Deleted>
+  /** `affected` are the bookings whose customers were just emailed. */
+  | (Deleted & { affected: Affected[] })
+  | Exclude<Refusal, { reason: "not_found" }> | Unconfirmed;
 
 /** Deleting a barber's login also hides them, so it offers as deactivating does. */
 export async function deleteBarberLogin(
@@ -274,19 +282,21 @@ export async function deleteBarberLogin(
   const { userId, seen } = parsed.data;
 
   let queued: string[] = [];
+  let affected: Affected[] = [];
   let unshown: Affected[] | undefined;
   try {
     const result = await deleteBarberAccount(deps.db, userId, deps.now(), async (tx, barberId, hide) => {
       try {
-        ({ queued } = await applyAndNotify(tx, barberId, seen, deps.now(), hide));
+        ({ affected, queued } = await applyAndNotify(tx, barberId, seen, deps.now(), hide));
       } catch (error) {
         // deleteBarberAccount strips errors down to a code, so keep the list here.
         if (error instanceof Unshown) unshown = error.affected;
         throw error;
       }
     });
-    if (result.status === "deleted") for (const emailId of queued) deps.onEmailQueued?.(emailId);
-    return result;
+    if (result.status !== "deleted") return result;
+    for (const emailId of queued) deps.onEmailQueued?.(emailId);
+    return { ...result, affected };
   } catch (error) {
     if (unshown) return { ok: false, reason: "confirm", affected: unshown };
     throw error;

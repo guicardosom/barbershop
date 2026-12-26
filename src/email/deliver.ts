@@ -141,6 +141,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
       endsAt: appointments.endsAt,
       priceCents: appointments.priceCents,
       serviceName: services.name,
+      serviceActive: services.active,
       barberName: barbers.name,
       email: customers.email,
     })
@@ -184,7 +185,8 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
   // Before the first try, check the offer still stands. A retry must be the same
   // email under the same key, so it keeps what was offered.
   if (claimed.kind === "barber_unavailable" && claimed.attempts === 1) {
-    const free = await findReplacements(db, { ...row, id: appointmentId }, now);
+    // Nobody is named for a service the customer cannot move.
+    const free = row.serviceActive ? await findReplacements(db, { ...row, id: appointmentId }, now) : [];
     if (!free.some((b) => b.id === proposedBarberId)) {
       proposedBarberId = free[0]?.id ?? null;
       await db.update(emails).set({ proposedBarberId }).where(eq(emails.id, id));
@@ -206,6 +208,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
     url,
     previous,
     proposedName,
+    cancelOnly: !row.serviceActive,
     // From when it was queued, not now: a retry under the same idempotency key
     // must be the same email.
     changesClosed:

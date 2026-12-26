@@ -169,13 +169,15 @@ export async function barberOffersService(db: Executor, barberId: string, servic
  * service (any more).
  */
 export async function lockBarber(tx: Tx, barberId: string, serviceId: string) {
-  const rows = await tx
-    .select({ id: barbers.id, active: barbers.active, offers: offersService(serviceId) })
+  const row = await lockBarberRow(tx, barberId);
+  if (!row?.active) return false;
+  // A second statement: one that waited for the lock would still read the
+  // services as they were when it started.
+  const [offer] = await tx
+    .select({ offers: offersService(serviceId) })
     .from(barbers)
-    .where(eq(barbers.id, barberId))
-    .for("update");
-  const row = rows[0];
-  return Boolean(row?.active && row.offers);
+    .where(eq(barbers.id, barberId));
+  return Boolean(offer?.offers);
 }
 
 /**

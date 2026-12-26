@@ -75,10 +75,10 @@ test("a time that is no longer offered sends the customer back to the times", as
     await expect(page.getByText("That time is no longer offered")).toBeVisible();
     await expect(page.getByText("Your details are saved.")).toBeVisible();
     await expect(page.locator(`input[name=time][value="${time.startsAt}"]`)).toHaveCount(0);
+    expect(await countAppointments()).toBe(0);
   } finally {
     await restoreSeed();
   }
-  expect(await countAppointments()).toBe(0);
 });
 
 /** Marks the page, and counts full page loads from now on. A reload would lose the form. */

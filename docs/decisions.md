@@ -106,7 +106,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-48 | The app connects as a limited database role | 2 | Active |
 | D-49 | Error logging holds no personal data | 4 | Active |
 | D-50 | Database errors leave `createBooking` with only the Postgres code | 3 | Active |
-| D-51 | Deletion on request anonymizes the customer | 8 | Active (not built yet) |
+| D-51 | Deletion on request anonymizes the customer | 8 | Active |
 | D-52 | The confirmation link is the only key to a booking | 4 | Active |
 | D-86 | Staff login has no public auth endpoints | 6 | Active |
 | D-87 | The owner is made by a script; barbers by the owner | 6 | Active |
@@ -428,7 +428,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 7 · **Status:** Active
 
 ### D-99 A booking that no longer fits its barber is offered another
-- **Decision:** a booked online appointment that has not started needs a new barber when approved time off overlaps it, its barber is inactive or no longer does the service, or it falls outside their working hours. It is worked out (`needsNewBarber` in `src/booking/queries.ts`), never stored. An owner change that causes this shows the affected bookings first and saves only if each was shown, under the barber's row lock (D-32). Each newly affected customer is emailed an offer, as D-95 did for time off: a barber free at the same time (ranked as in D-40), or a request to pick another time. They accept, pick something else or cancel by their private link, and the owner can move the booking. The shop never cancels. Deactivating a service is not a cause: its bookings stand, and can only be cancelled (D-83).
+- **Decision:** a booked online appointment that has not started needs a new barber when approved time off overlaps it, its barber is inactive or no longer does the service, or it falls outside their working hours. It is worked out (`needsNewBarber` in `src/booking/queries.ts`), never stored. An owner change that causes this shows the affected bookings first and saves only if each was shown, under the barber's row lock (D-32). Each newly affected customer is emailed an offer, as D-95 did for time off: a barber free at the same time (ranked as in D-40), or a request to pick another time. They accept, pick something else or cancel by their private link, and the owner can move the booking. The shop never cancels. Deactivating a service is not a cause: its bookings stand, and can only be cancelled (D-83). If such a booking needs a new barber for another reason, nobody is offered and the email says to cancel or call. A new offer replaces an unsent one.
 - **Why:** only the customer gives up a booking, whatever made the barber unable to do it.
 - **Tradeoff:** with no answer and nobody free, the booking stays and the customer finds out at the shop. The offered barber is not held. Undoing the change sends no second email.
 - **Step:** 8 · **Status:** Active
@@ -509,7 +509,7 @@ The choices favour a small demo that one person can build and run for free, whil
 
 ### D-51 Deletion on request anonymizes the customer
 - **Decision:** the owner anonymizes the customer's details: the name becomes "Deleted customer", the email empty and the phone null. Appointment rows stay, because foreign keys restrict deletes. When it is allowed is D-101.
-- **Step:** 8 · **Status:** Active (the screen is not built yet)
+- **Step:** 8 · **Status:** Active
 
 ### D-52 The confirmation link is the only key to a booking
 - **Decision:** the page at `/book/confirmed/<token>` finds the booking by the token's hash. It sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, loads no third-party scripts (Turnstile does not load there), and shows the same generic not-found page for an unknown token.
@@ -566,7 +566,7 @@ The choices favour a small demo that one person can build and run for free, whil
 ### D-101 Details are deleted only when no visit is left to come
 - **Decision:** the owner finds a customer by email, and every customer row with that email (lower case) is anonymized together (D-33, D-51). It is refused while any of them has a booked visit that has not ended. Their unsent emails are skipped. Walk-in names are not covered.
 - **Why:** an upcoming visit needs a way to reach the customer, and staff cannot cancel it for them (D-99).
-- **Tradeoff:** the customer cancels first, or waits until after the visit. Sends already made stay in Resend's logs.
+- **Tradeoff:** the customer cancels first, or waits until after the visit. Sends already made stay in Resend's logs, and an email being sent at that moment still arrives. A booking made with the same email during the erasure counts as a new one.
 - **Step:** 8 · **Status:** Active
 
 ## Booking screens

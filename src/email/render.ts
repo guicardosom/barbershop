@@ -35,6 +35,8 @@ export type EmailDetails = {
   sameDay?: boolean;
   /** For "barber_unavailable": who is free at the same time, if anyone. */
   proposedName?: string;
+  /** For "barber_unavailable": the service is gone, so it can only be cancelled. */
+  cancelOnly?: boolean;
 };
 
 /** The customer emails: every kind but the one to the owner. */
@@ -74,7 +76,15 @@ function wording(details: EmailDetails): {
         intro: "Here are the new details of your appointment.",
       };
     case "barber_unavailable": {
-      const { proposedName } = details;
+      const { proposedName, cancelOnly } = details;
+      if (cancelOnly && !proposedName) {
+        return {
+          subject: "Your barber is not available",
+          preview: "Your booking has not changed yet.",
+          heading: "Your barber is not available",
+          intro: `${barberName} can't do your appointment, and this service can't be moved online. Open your booking to cancel it, or call the shop.`,
+        };
+      }
       return {
         subject: proposedName
           ? `Your barber is not available: ${proposedName} is free at the same time`

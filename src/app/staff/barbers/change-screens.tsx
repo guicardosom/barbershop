@@ -31,7 +31,7 @@ export function ConfirmChange({
   affected: Affected[];
   /** Set when the list differs from the one shown before. */
   changed: object | null;
-  failed: object | null;
+  failed: { lost: boolean } | null;
   ready: boolean;
   sending: boolean;
   onSave: () => void;
@@ -50,7 +50,7 @@ export function ConfirmChange({
         {title}
       </Title>
       <div ref={alertBox} tabIndex={-1} className="flex flex-col gap-3 outline-none empty:hidden">
-        {failed ? <SaveFailed what="save the change" /> : null}
+        {failed ? <SaveFailed what="save the change" lost={failed.lost} /> : null}
         {changed ? (
           <Alert tone="warning" role="alert" title="The list changed">
             Bookings were added or moved since you opened this page. Nothing was saved. Please review the list
@@ -71,7 +71,7 @@ export function ConfirmChange({
             detail={[booking.serviceName, booking.customerName].filter(Boolean).join(" · ")}
             phone={booking.phone}
           >
-            <WillBeOffered name={booking.replacement?.name} />
+            <WillBeOffered name={booking.replacement?.name} cancelOnly={booking.cancelOnly} />
           </BookingCard>
         ))}
       </ul>
@@ -91,6 +91,7 @@ const names = new Intl.ListFormat("en", { type: "conjunction" });
 
 export function ChangeSaved({ what, affected }: { what: string; affected: Affected[] }) {
   const stuck = affected.filter((a) => !a.replacement);
+  const ask = stuck.some((a) => a.cancelOnly) ? "cancel or call the shop" : "pick another time";
   const one = stuck.length === 1;
   return (
     <Done title="Saved">
@@ -103,7 +104,7 @@ export function ChangeSaved({ what, affected }: { what: string; affected: Affect
       {stuck.length > 0 ? (
         <Alert tone="warning" title={one ? "1 booking has no free barber" : `${stuck.length} bookings have no free barber`}>
           {names.format(stuck.map((a) => a.customerName ?? "A customer"))} {one ? "was" : "were"} emailed and
-          asked to pick another time. You can see {one ? "the booking" : "the bookings"} on the day view until
+          asked to {ask}. You can see {one ? "the booking" : "the bookings"} on the day view until
           they answer.
         </Alert>
       ) : null}

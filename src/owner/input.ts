@@ -5,7 +5,7 @@ import { OPENING_HOURS } from "../lib/shop";
 
 const name = z.string().trim().min(1, "Enter a name.").max(60, "Use 60 characters or fewer.");
 /** The affected bookings (or customer rows) the screen showed. */
-const seen = z.array(z.uuid()).max(500).default([]);
+const seen = z.array(z.uuid()).max(10_000).default([]);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Enter a time, like 14:30.");
 
 const serviceFields = {
@@ -57,7 +57,9 @@ export const barberHoursInput = z.object({
           rows.every((b, j) => i === j || a.weekday !== b.weekday || a.end <= b.start || b.end <= a.start),
         ),
       "Two periods on one day overlap.",
-    ),
+    )
+    // The form has two boxes a day: a third period would be lost on the next save.
+    .refine((rows) => rows.every((a) => rows.filter((b) => b.weekday === a.weekday).length <= 2), "At most two periods a day."),
   seen,
 });
 

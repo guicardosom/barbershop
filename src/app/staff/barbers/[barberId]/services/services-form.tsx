@@ -62,7 +62,7 @@ export function ServicesForm({
         Services for {name}
       </Title>
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {change.failed ? <SaveFailed what="save the services" /> : null}
+        {change.failed ? <SaveFailed what="save the services" lost={change.failed.lost} /> : null}
       </div>
       {ticked.length === 0 ? (
         <Alert tone="warning" title="No services ticked">

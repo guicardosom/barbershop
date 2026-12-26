@@ -201,7 +201,7 @@ Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, 
 3. Anonymize a customer's details on request.
 4. A change that leaves a booking without its barber offers the customer another (D-99).
 
-The rules and their tests are built (`src/owner/`). The screens wait for designs 17 to 19.
+Built: the rules in `src/owner/`, the screens in `src/app/staff/` (designs 17 to 19).
 
 ### Step 9: Final polish
 

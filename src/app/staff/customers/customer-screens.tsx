@@ -9,7 +9,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { CheckIcon, ChevronLeftIcon, ClockIcon, CrossCircleIcon, InfoIcon } from "@/components/ui/icons";
 import type { CustomerMatch, CustomerVisit } from "@/owner/customers";
-import { useFocusOn } from "../client-parts";
+import { useFocusInvalid, useFocusOn } from "../client-parts";
 import { anonymizeCustomerAction, findCustomerAction } from "../owner-actions";
 import { Done, useSend } from "../owner-client-parts";
 import { Note, SaveFailed } from "../owner-parts";
@@ -25,8 +25,10 @@ type View =
 export function CustomerScreens() {
   const { ready, sending, send } = useSend();
   const [view, setView] = useState<View>({ at: "search", email: "", noMatch: false });
-  const [emailError, setEmailError] = useState<string>();
-  const [failed, setFailed] = useState<object | null>(null);
+  const [invalid, setInvalid] = useState<{ email?: string }>({});
+  const setEmailError = (email?: string) => setInvalid({ email });
+  const form = useFocusInvalid(invalid);
+  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
   // Moves focus to each new screen's message or heading.
   const top = useFocusOn<HTMLDivElement>(failed ?? (view.at === "search" && !view.noMatch ? null : view));
 
@@ -35,7 +37,7 @@ export function CustomerScreens() {
     const result = await send(() => findCustomerAction({ email }));
     if (!result.ok) {
       if (result.reason === "invalid_input") setEmailError("Enter an email like name@example.com.");
-      else setFailed({});
+      else setFailed({ lost: false });
       return;
     }
     setView(
@@ -60,7 +62,7 @@ export function CustomerScreens() {
     if (result.reason === "confirm") return setView({ at: "confirm", changed: true, email, match: result.match });
     // A visit was booked meanwhile, or the records are gone: look again.
     if (result.reason === "upcoming" || result.reason === "not_found") return search(email);
-    setFailed({});
+    setFailed({ lost: result.reason === "lost" });
   }
 
   if (view.at === "done") {
@@ -108,7 +110,7 @@ export function CustomerScreens() {
             </Alert>
           ) : null}
         </div>
-        <form method="post" noValidate onSubmit={submit}>
+        <form ref={form} method="post" noValidate onSubmit={submit}>
           <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
             <Field
               name="email"
@@ -117,7 +119,7 @@ export function CustomerScreens() {
               hint={view.noMatch ? undefined : "The email they used to book."}
               defaultValue={view.email}
               autoComplete="off"
-              error={emailError}
+              error={invalid.email}
             />
             <Button type="submit" disabled={!ready || sending}>
               {sending ? "Searching…" : "Search"}
@@ -152,7 +154,7 @@ export function CustomerScreens() {
         <Title eyebrow="Owner">Erase these details?</Title>
         <Facts rows={facts} />
         <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-          {failed ? <SaveFailed what="erase the details" /> : null}
+          {failed ? <SaveFailed what="erase the details" lost={failed.lost} /> : null}
           {view.changed ? (
             <Alert tone="warning" role="alert" title="The records changed">
               This customer&apos;s records changed since you looked. Nothing was erased. Please review again.
@@ -195,10 +197,10 @@ export function CustomerScreens() {
   return (
     <Screen>
       <BackLink href="/staff/customers">Customers</BackLink>
-      <Title eyebrow="Owner" intro="The visits below stay on record.">
-        Customer found
-      </Title>
-      <div ref={top} tabIndex={-1} className="outline-none empty:hidden">
+      <div ref={top} tabIndex={-1} className="flex flex-col gap-6 outline-none">
+        <Title eyebrow="Owner" intro="The visits below stay on record.">
+          Customer found
+        </Title>
         {match.upcoming ? (
           <Alert tone="warning" role="alert" title="Can't erase yet">
             This customer has a visit still to come, so nothing can be erased. They can cancel it by their

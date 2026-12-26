@@ -41,7 +41,7 @@ export function DeleteForm({
   }
 
   if (result?.status === "deleted") {
-    return <Deleted name={name} offers={offers} upcoming={result.upcoming} />;
+    return <Deleted name={name} emailed={result.affected} upcoming={result.upcoming} />;
   }
 
   return (
@@ -92,7 +92,7 @@ export function DeleteForm({
                   {appointment.walkIn ? (
                     <WalkInMark />
                   ) : offer ? (
-                    <WillBeOffered name={offer.replacement?.name} />
+                    <WillBeOffered name={offer.replacement?.name} cancelOnly={offer.cancelOnly} />
                   ) : (
                     <p className="flex items-center gap-2">
                       <InfoIcon className="size-5 shrink-0 text-pine" />
@@ -137,18 +137,15 @@ function WalkInMark() {
 
 function Deleted({
   name,
-  offers,
+  emailed,
   upcoming,
 }: {
   name: string;
-  offers: DeletePreview["offers"];
+  emailed: DeletePreview["offers"];
   upcoming: UpcomingAppointment[];
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
-  // What is still booked: one cancelled meanwhile was not emailed.
-  const booked = new Set(upcoming.map((a) => a.id));
-  const emailed = offers.filter((o) => booked.has(o.id));
   const walkIns = upcoming.filter((a) => a.walkIn);
 
   return (
@@ -174,7 +171,12 @@ function Deleted({
               >
                 <p className="flex items-center gap-2">
                   <CheckIcon className="size-5 shrink-0 text-pine" />
-                  Emailed: {offer.replacement ? `${offer.replacement.name} is offered` : "asked to pick another time"}
+                  Emailed:{" "}
+                  {offer.replacement
+                    ? `${offer.replacement.name} is offered`
+                    : offer.cancelOnly
+                      ? "can only cancel"
+                      : "asked to pick another time"}
                 </p>
               </BookingCard>
             ))}

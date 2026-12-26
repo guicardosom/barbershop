@@ -17,6 +17,8 @@ export type Affected = {
   phone: string | null;
   /** Who will be offered, or null if nobody is free at that time. */
   replacement: Replacement | null;
+  /** The service is no longer offered, so the customer can only cancel (D-83). */
+  cancelOnly: boolean;
 };
 
 /**
@@ -37,6 +39,7 @@ export async function upcomingBookings(
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       serviceName: services.name,
+      serviceActive: services.active,
       customerName: customers.name,
       phone: customers.phone,
     })
@@ -65,9 +68,10 @@ export async function withReplacements(
   const affected: Affected[] = [];
   // One after another: a transaction is one connection.
   for (const row of rows) {
-    const [replacement = null] = await findReplacements(db, row, now);
+    const cancelOnly = !row.serviceActive;
+    const replacement = cancelOnly ? null : ((await findReplacements(db, row, now))[0] ?? null);
     const { id, startsAt, endsAt, serviceName, customerName, phone } = row;
-    affected.push({ id, startsAt, endsAt, serviceName, customerName, phone, replacement });
+    affected.push({ id, startsAt, endsAt, serviceName, customerName, phone, replacement, cancelOnly });
   }
   return affected;
 }
@@ -76,7 +80,7 @@ export async function withReplacements(
 export const sameBookings = (affected: { id: string }[], seen: string[]) =>
   affected.length === seen.length && affected.every((a) => seen.includes(a.id));
 
-/** Inside the transaction that saves the change: emails replace the pending reminders. */
+/** Inside the transaction that saves the change: emails replace the unsent reminders and offers. */
 export async function notify(tx: Tx, barberId: string, affected: Affected[]): Promise<string[]> {
   if (affected.length === 0) return [];
   await tx
@@ -85,7 +89,7 @@ export async function notify(tx: Tx, barberId: string, affected: Affected[]): Pr
     .where(
       and(
         inArray(emails.appointmentId, affected.map((a) => a.id)),
-        eq(emails.kind, "reminder"),
+        inArray(emails.kind, ["reminder", "barber_unavailable"]),
         eq(emails.status, "pending"),
       ),
     );

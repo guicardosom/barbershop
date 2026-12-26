@@ -127,7 +127,8 @@ export async function moveOnlyBooking(minutesFromNow: number) {
     await client.query(
       `INSERT INTO working_hours (barber_id, weekday, start_time, end_time)
        SELECT barber_id, EXTRACT(ISODOW FROM starts), starts::time,
-         CASE WHEN ends::date > starts::date THEN '24:00'::time ELSE ends::time END
+         -- The clocks going back can end a visit "before" it starts.
+         CASE WHEN ends::date > starts::date OR ends <= starts THEN '24:00'::time ELSE ends::time END
        FROM (SELECT barber_id, starts_at AT TIME ZONE 'America/Toronto' AS starts,
          ends_at AT TIME ZONE 'America/Toronto' AS ends FROM appointments) AS moved`,
     );

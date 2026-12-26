@@ -18,11 +18,14 @@ export function StatusForm({
   name,
   active,
   affected: shown,
+  booked,
 }: {
   barberId: string;
   name: string;
   active: boolean;
   affected: Affected[];
+  /** They have bookings ahead, even if none is newly affected. */
+  booked: boolean;
 }) {
   const change = useBarberChange(
     (seen) => setBarberActiveAction({ barberId, active: !active, seen }),
@@ -71,11 +74,13 @@ export function StatusForm({
         {active ? "Deactivate" : "Reactivate"} {name}?
       </Title>
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {change.failed ? <SaveFailed what="save the change" /> : null}
+        {change.failed ? <SaveFailed what="save the change" lost={change.failed.lost} /> : null}
       </div>
       {active ? (
-        <Alert tone="info" title="No upcoming bookings">
-          {name} has nothing booked ahead, so nobody is affected. No emails are sent.
+        <Alert tone="info" title={booked ? "No other bookings are affected" : "No upcoming bookings"}>
+          {booked
+            ? `The customers booked with ${name} were already asked to choose. No emails are sent.`
+            : `${name} has nothing booked ahead, so nobody is affected. No emails are sent.`}
         </Alert>
       ) : (
         <Note>Their services and weekly hours are kept.</Note>

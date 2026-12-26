@@ -17,6 +17,7 @@ import { changeOwnPassword, type PasswordChangeResult } from "@/auth/password";
 import { authHeaders, requireOwner, requireStaff } from "@/auth/require";
 import { signIn, type SignInDeps, type SignInResult } from "@/auth/sign-in";
 import { clientAddress, getRateLimitSecret } from "@/lib/client-address";
+import type { Affected } from "@/booking/needs-barber";
 import { logError } from "@/lib/log-error";
 import { deleteBarberLogin } from "@/owner/barbers";
 import { previewDelete, type DeletePreview } from "@/owner/delete-preview";
@@ -116,7 +117,7 @@ export async function resetPasswordAction(
 }
 
 export type DeleteOutcome =
-  | { status: "deleted"; upcoming: UpcomingAppointment[] }
+  | { status: "deleted"; upcoming: UpcomingAppointment[]; affected: Affected[] }
   /** The list changed since it was shown. Nothing was deleted. */
   | { status: "confirm"; preview: DeletePreview }
   | { status: "not_found" }

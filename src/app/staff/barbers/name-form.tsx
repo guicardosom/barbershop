@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { useFocusOn } from "../client-parts";
+import { useFocusInvalid, useFocusOn } from "../client-parts";
 import { createBarberAction, renameBarberAction } from "../owner-actions";
 import { Done, useSend } from "../owner-client-parts";
 import { Note, SaveFailed } from "../owner-parts";
@@ -14,10 +14,14 @@ import { Actions, BackLink, Screen, Title } from "../staff-parts";
 /** Adds a barber, or renames the one given. */
 export function NameForm({ barber }: { barber?: { id: string; name: string } }) {
   const { ready, sending, send } = useSend();
-  const [error, setError] = useState<string>();
-  const [failed, setFailed] = useState<{ at: number } | null>(null);
+  // An object, so the same message twice moves the focus again.
+  const [invalid, setInvalid] = useState<{ error?: string }>({});
+  const { error } = invalid;
+  const setError = (message?: string) => setInvalid({ error: message });
+  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const alertBox = useFocusOn<HTMLDivElement>(failed);
+  const form = useFocusInvalid(invalid);
   const back = barber ? `/staff/barbers/${barber.id}` : "/staff/barbers";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -32,7 +36,7 @@ export function NameForm({ barber }: { barber?: { id: string; name: string } }) 
     );
     if (result.ok) setSaved({ id: result.id, name });
     else if (result.reason === "duplicate_name") setError("That name is already used. Pick another.");
-    else setFailed({ at: Date.now() });
+    else setFailed({ lost: result.reason === "lost" });
   }
 
   if (saved && barber) {
@@ -78,12 +82,12 @@ export function NameForm({ barber }: { barber?: { id: string; name: string } }) 
         {barber ? `Rename ${barber.name}` : "Add barber"}
       </Title>
       {barber ? (
-        <Note>The name on their login does not change. Change it on Staff accounts if needed.</Note>
+        <Note>The name on their login does not change.</Note>
       ) : null}
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {failed ? <SaveFailed what={barber ? "save the name" : "add the barber"} /> : null}
+        {failed ? <SaveFailed what={barber ? "save the name" : "add the barber"} lost={failed.lost} /> : null}
       </div>
-      <form method="post" noValidate onSubmit={submit}>
+      <form ref={form} method="post" noValidate onSubmit={submit}>
         <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
           <Field
             name="name"

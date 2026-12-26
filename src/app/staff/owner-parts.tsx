@@ -15,10 +15,14 @@ export function Note({ children }: { children: ReactNode }) {
   );
 }
 
-export function SaveFailed({ what }: { what: string }) {
+export function SaveFailed({ what, lost }: { what: string; lost?: boolean }) {
   return (
     <Alert tone="danger" role="alert" title="Something went wrong">
-      We couldn&apos;t {what}. Nothing was changed. Please try again.
+      {lost ? (
+        <>We couldn&apos;t tell whether that was saved. Check the current details before trying again.</>
+      ) : (
+        <>We couldn&apos;t {what}. Nothing was changed. Please try again.</>
+      )}
     </Alert>
   );
 }
@@ -78,7 +82,15 @@ export function BookingCard({
   );
 }
 
-export function WillBeOffered({ name }: { name: string | undefined }) {
+export function WillBeOffered({ name, cancelOnly }: { name: string | undefined; cancelOnly?: boolean }) {
+  if (cancelOnly) {
+    return (
+      <p className="flex items-center gap-2 font-semibold">
+        <WarningIcon className="size-5 shrink-0 text-warn" />
+        Can only cancel: this service is no longer offered
+      </p>
+    );
+  }
   return name ? (
     <p className="flex items-center gap-2">
       <CheckIcon className="size-5 shrink-0 text-pine" />

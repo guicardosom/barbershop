@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { formatPrice } from "@/booking/display";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { useFocusOn } from "../client-parts";
+import { useFocusInvalid, useFocusOn } from "../client-parts";
 import { createServiceAction, updateServiceAction } from "../owner-actions";
 import { Done, useSend } from "../owner-client-parts";
 import { Note, SaveFailed } from "../owner-parts";
@@ -18,9 +18,10 @@ type Errors = { name?: string; length?: string; price?: string };
 export function ServiceForm({ service }: { service?: Values & { id: string } }) {
   const { ready, sending, send } = useSend();
   const [errors, setErrors] = useState<Errors>({});
-  const [failed, setFailed] = useState<{ at: number } | null>(null);
+  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
   const [saved, setSaved] = useState<Values | null>(null);
   const alertBox = useFocusOn<HTMLDivElement>(failed);
+  const form = useFocusInvalid(errors);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,7 +44,7 @@ export function ServiceForm({ service }: { service?: Values & { id: string } }) 
     if (result.ok) setSaved(values);
     else if (result.reason === "duplicate_name") {
       setErrors({ name: "That name is already used. Pick another." });
-    } else setFailed({ at: Date.now() });
+    } else setFailed({ lost: result.reason === "lost" });
   }
 
   if (saved && service) {
@@ -84,9 +85,9 @@ export function ServiceForm({ service }: { service?: Values & { id: string } }) 
       </Title>
       {service ? <Note>Existing bookings keep their old price and length.</Note> : null}
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {failed ? <SaveFailed what={service ? "save your changes" : "add the service"} /> : null}
+        {failed ? <SaveFailed what={service ? "save your changes" : "add the service"} lost={failed.lost} /> : null}
       </div>
-      <form method="post" noValidate onSubmit={submit}>
+      <form ref={form} method="post" noValidate onSubmit={submit}>
         <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
           <Field
             name="name"
