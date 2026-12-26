@@ -7,11 +7,17 @@
 import { and, asc, eq, gt, inArray, lt, not } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { scheduleBarberId, type Staff } from "../auth/staff";
-import { appointments, barbers, customers, emails, services, timeOff, user } from "../db/schema";
-import { queueEmail, queueTimeOffRequest } from "../email/queue";
+import { appointments, barbers, timeOff, user } from "../db/schema";
+import { queueTimeOffRequest } from "../email/queue";
 import { SHOP_ZONE } from "./config";
-import { inApprovedTimeOff, lockBarberRow, type Db, type Tx } from "./queries";
-import { findReplacements, type Replacement } from "./replacement";
+import {
+  notify,
+  sameBookings,
+  upcomingBookings,
+  withReplacements,
+  type Affected,
+} from "./needs-barber";
+import { lockBarberRow, needsNewBarber, type Db, type Tx } from "./queries";
 import { approveInput, timeOffId, timeOffInput } from "./staff-input";
 import { retryDeadlock, safeError, type Sleep } from "./transaction";
 
@@ -25,19 +31,9 @@ export type StaffDeps = {
   onEmailQueued?: (emailId: string) => void;
 };
 
-type Range = { startsAt: Date; endsAt: Date };
+export type { Affected };
 
-/** A booking that needs a new barber if the time off is approved. */
-export type Affected = {
-  id: string;
-  startsAt: Date;
-  endsAt: Date;
-  serviceName: string;
-  customerName: string | null;
-  phone: string | null;
-  /** Who will be offered, or null if nobody is free at that time. */
-  replacement: Replacement | null;
-};
+type Range = { startsAt: Date; endsAt: Date };
 
 type Refusal = { ok: false; reason: "invalid_input" | "forbidden" | "not_found" };
 /** The affected bookings are not the ones the screen showed. Nothing was saved. */
@@ -77,9 +73,8 @@ export function timeOffRange(input: {
 }
 
 /**
- * Booked online appointments of this barber, not started, that the range
- * overlaps and that no approved time off covers already. With `lock`, their
- * rows are held.
+ * Bookings the range overlaps that do not need a new barber already. With
+ * `lock`, their rows are held.
  */
 async function affectedBy(
   db: Db | Tx,
@@ -88,72 +83,12 @@ async function affectedBy(
   now: Date,
   lock = false,
 ): Promise<Affected[]> {
-  const query = db
-    .select({
-      id: appointments.id,
-      barberId: appointments.barberId,
-      serviceId: appointments.serviceId,
-      startsAt: appointments.startsAt,
-      endsAt: appointments.endsAt,
-      serviceName: services.name,
-      customerName: customers.name,
-      phone: customers.phone,
-    })
-    .from(appointments)
-    .innerJoin(services, eq(services.id, appointments.serviceId))
-    .innerJoin(customers, eq(customers.id, appointments.customerId))
-    .where(
-      and(
-        eq(appointments.barberId, barberId),
-        eq(appointments.source, "online"),
-        eq(appointments.status, "booked"),
-        gt(appointments.startsAt, now),
-        lt(appointments.startsAt, range.endsAt),
-        gt(appointments.endsAt, range.startsAt),
-        not(inApprovedTimeOff),
-      ),
-    )
-    .orderBy(asc(appointments.startsAt));
-  const rows = await (lock ? query.for("update", { of: appointments }) : query);
-
-  const affected: Affected[] = [];
-  for (const row of rows) {
-    const [replacement = null] = await findReplacements(db, row, now);
-    const { id, startsAt, endsAt, serviceName, customerName, phone } = row;
-    affected.push({ id, startsAt, endsAt, serviceName, customerName, phone, replacement });
-  }
-  return affected;
-}
-
-const sameBookings = (affected: Affected[], seen: string[]) =>
-  affected.length === seen.length && affected.every((a) => seen.includes(a.id));
-
-/** Inside the transaction that approves: emails replace the pending reminders. */
-async function notify(tx: Tx, barberId: string, affected: Affected[]): Promise<string[]> {
-  if (affected.length === 0) return [];
-  await tx
-    .update(emails)
-    .set({ status: "skipped" })
-    .where(
-      and(
-        inArray(emails.appointmentId, affected.map((a) => a.id)),
-        eq(emails.kind, "reminder"),
-        eq(emails.status, "pending"),
-      ),
-    );
-  const ids: string[] = [];
-  for (const appointment of affected) {
-    ids.push(
-      await queueEmail(tx, {
-        appointmentId: appointment.id,
-        kind: "barber_unavailable",
-        startsAt: appointment.startsAt,
-        previousBarberId: barberId,
-        proposedBarberId: appointment.replacement?.id,
-      }),
-    );
-  }
-  return ids;
+  const overlapping = and(
+    lt(appointments.startsAt, range.endsAt),
+    gt(appointments.endsAt, range.startsAt),
+    not(needsNewBarber),
+  );
+  return withReplacements(db, await upcomingBookings(db, barberId, now, { where: overlapping, lock }), now);
 }
 
 /**

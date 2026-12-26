@@ -14,6 +14,7 @@ import {
 } from "../db/schema";
 import type { BarberLoad } from "./assign";
 import type { Busy, WorkingWindow } from "./availability";
+import { SHOP_ZONE } from "./config";
 import { submissionHash } from "./manage-token";
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -60,17 +61,46 @@ const offersService = (serviceId: string) => sql`EXISTS (
 /** Appointments in these states take no time: their slot is free again. */
 export const holdsTime = notInArray(appointments.status, ["cancelled", "no_show"]);
 
+// Written out as text, with every column qualified, on purpose: in a query with
+// no join, Drizzle drops the table name from columns inside a selected
+// expression, and "barber_id" = "barber_id" is true for every row.
+const zone = sql.raw(`'${SHOP_ZONE}'`);
+const localStart = sql`("appointments"."starts_at" AT TIME ZONE ${zone})`;
+const localEnd = sql`("appointments"."ends_at" AT TIME ZONE ${zone})`;
+
 /**
- * Whether approved time off of the appointment's barber overlaps it. For a
- * booked online appointment that has not started, this means it needs a new
- * barber (docs/decisions.md, D-95). Worked out, never stored.
+ * Whether the appointment no longer fits its barber: approved time off overlaps
+ * it, the barber is inactive or has stopped doing the service, or it falls
+ * outside their working hours. For a booked online appointment that has not
+ * started, this means it needs a new barber (docs/decisions.md, D-99). Worked
+ * out, never stored. Only for queries that read "appointments" under that name.
+ *
+ * range_agg joins rows that touch, as availability.ts does (D-28).
  */
-export const inApprovedTimeOff = sql<boolean>`EXISTS (
-  SELECT 1 FROM ${timeOff}
-  WHERE ${timeOff.barberId} = ${appointments.barberId}
-    AND ${timeOff.status} = 'approved'
-    AND ${timeOff.startsAt} < ${appointments.endsAt}
-    AND ${timeOff.endsAt} > ${appointments.startsAt}
+export const needsNewBarber = sql<boolean>`(
+  EXISTS (
+    SELECT 1 FROM "time_off" AS off
+    WHERE off."barber_id" = "appointments"."barber_id"
+      AND off."status" = 'approved'
+      AND off."starts_at" < "appointments"."ends_at"
+      AND off."ends_at" > "appointments"."starts_at"
+  )
+  OR NOT EXISTS (
+    SELECT 1 FROM "barbers" AS b
+    JOIN "barber_services" AS does ON does."barber_id" = b."id"
+    WHERE b."id" = "appointments"."barber_id"
+      AND b."active"
+      AND does."service_id" = "appointments"."service_id"
+  )
+  OR NOT COALESCE(
+    tsrange(${localStart}, ${localEnd}) <@ (
+      SELECT range_agg(tsrange(${localStart}::date + hours."start_time", ${localStart}::date + hours."end_time"))
+      FROM "working_hours" AS hours
+      WHERE hours."barber_id" = "appointments"."barber_id"
+        AND hours."weekday" = EXTRACT(ISODOW FROM ${localStart})
+    ),
+    false
+  )
 )`;
 
 /** Leaves out the appointment being moved, so it does not block itself. */
@@ -173,7 +203,7 @@ export async function findAppointment(db: Executor, id: string, lock = false) {
       status: appointments.status,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
     })
     .from(appointments)
     .where(eq(appointments.id, id));
@@ -262,8 +292,8 @@ export async function findByManageTokenHash(db: Executor, tokenHash: string, loc
       status: appointments.status,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
-      /** Its barber will be away (see inApprovedTimeOff). */
-      unavailable: inApprovedTimeOff,
+      /** It needs a new barber (see needsNewBarber). */
+      unavailable: needsNewBarber,
     })
     .from(appointments)
     .where(eq(appointments.manageTokenHash, tokenHash));

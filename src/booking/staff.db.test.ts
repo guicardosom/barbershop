@@ -579,3 +579,18 @@ describe("the day view", () => {
     expect(forBarber?.appointments).toMatchObject([{ email: null, replacements: [] }, { email: null }]);
   });
 });
+
+describe("another barber's time off", () => {
+  // Regression: the lookup by token has no join, and once lost the table names
+  // that tie the time off to the booking's own barber.
+  it("leaves the cut-off in place", async () => {
+    await anaAway();
+    const booking = await book(AT_10, ben);
+    const change = { token: booking.manageToken, currentStartsAt: AT_10, currentBarberId: ben };
+    expect(await cancelBooking(change, { db: app.db, now: () => HOUR_BEFORE })).toEqual({
+      ok: false,
+      reason: "too_late",
+    });
+    expect((await appointment(booking.appointmentId)).status).toBe("booked");
+  });
+});

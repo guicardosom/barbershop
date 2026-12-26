@@ -2,7 +2,7 @@
 // transaction that makes the change being reported, so the change and the
 // intent to email are saved together or not at all. Sending is deliver.ts.
 import { and, eq, gte, lt, ne, not, or, sql } from "drizzle-orm";
-import { inApprovedTimeOff, type Db, type Tx } from "../booking/queries";
+import { needsNewBarber, type Db, type Tx } from "../booking/queries";
 import { shopDay } from "../booking/availability";
 import { appointments, emails } from "../db/schema";
 
@@ -62,7 +62,8 @@ export async function skipPendingEmails(
 
 /**
  * Queues a reminder for every booked online appointment on the shop day after
- * `now`, except those whose barber will be away. Safe to run twice: one reminder per appointment and time. One that was
+ * `now`, except those that need a new barber.
+ * Safe to run twice: one reminder per appointment and time. One that was
  * skipped unsent, because the booking moved away and back, is queued again.
  * Returns how many were queued.
  */
@@ -95,7 +96,7 @@ export async function queueReminders(db: Db, now: Date): Promise<number> {
           and(
             eq(appointments.status, "booked"),
             eq(appointments.source, "online"),
-            not(inApprovedTimeOff),
+            not(needsNewBarber),
             gte(appointments.startsAt, tomorrow.start),
             lt(appointments.startsAt, tomorrow.end),
           ),

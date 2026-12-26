@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { shopDay } from "../booking/availability";
 import { CHANGE_CUTOFF_HOURS } from "../booking/config";
 import { manageToken } from "../booking/manage-token";
-import { inApprovedTimeOff, type Db } from "../booking/queries";
+import { needsNewBarber, type Db } from "../booking/queries";
 import { findReplacements } from "../booking/replacement";
 import { appointments, barbers, customers, emails, services, timeOff, user } from "../db/schema";
 import { renderEmail, renderTimeOffRequest } from "./render";
@@ -133,7 +133,7 @@ export async function deliverEmail(id: string, deps: DeliverDeps): Promise<Deliv
   const appointmentId = claimed.appointmentId!;
   const [row] = await db
     .select({
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
       barberId: appointments.barberId,
       serviceId: appointments.serviceId,
       status: appointments.status,
