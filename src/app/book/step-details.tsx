@@ -125,9 +125,13 @@ export function StepDetails({
           onChange={(event) => onEdit("phone", event.target.value)}
         />
 
-        <p className="text-muted">
-          We use your details only to manage this booking, and delete them {RETENTION_DAYS} days after your visit.
-        </p>
+        <div className="flex gap-3 rounded-card bg-sand p-4">
+          <InfoIcon className="mt-0.5 size-6 shrink-0 text-pine" />
+          <p>
+            <strong>Your details are used only for this booking.</strong> We delete them {RETENTION_DAYS} days after your
+            visit.
+          </p>
+        </div>
 
         <div className="flex gap-3 rounded-card bg-sand p-4">
           <InfoIcon className="mt-0.5 size-6 shrink-0 text-pine" />
