@@ -9,7 +9,6 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import {
   createBarberAccount,
-  deleteBarberAccount,
   resetBarberPassword,
   type UpcomingAppointment,
 } from "@/auth/accounts";
@@ -19,6 +18,10 @@ import { authHeaders, requireOwner, requireStaff } from "@/auth/require";
 import { signIn, type SignInDeps, type SignInResult } from "@/auth/sign-in";
 import { clientAddress, getRateLimitSecret } from "@/lib/client-address";
 import { logError } from "@/lib/log-error";
+import { deleteBarberLogin } from "@/owner/barbers";
+import { previewDelete, type DeletePreview } from "@/owner/delete-preview";
+import { barberLoginInput } from "@/owner/input";
+import { staffDeps } from "./staff-deps";
 
 type Failed = { status: "error" };
 
@@ -112,12 +115,22 @@ export async function resetPasswordAction(
   }
 }
 
-export async function deleteAccountAction(
-  userId: unknown,
-): Promise<{ status: "deleted"; upcoming: UpcomingAppointment[] } | { status: "not_found" } | Failed> {
-  await requireOwner();
+export type DeleteOutcome =
+  | { status: "deleted"; upcoming: UpcomingAppointment[] }
+  /** The list changed since it was shown. Nothing was deleted. */
+  | { status: "confirm"; preview: DeletePreview }
+  | { status: "not_found" }
+  | Failed;
+
+export async function deleteAccountAction(input: unknown): Promise<DeleteOutcome> {
+  const staff = await requireOwner();
   try {
-    return await deleteBarberAccount(getDb(), userIdSchema.parse(userId), new Date());
+    const result = await deleteBarberLogin(input, staff, staffDeps());
+    if ("status" in result) return result;
+    if (result.reason !== "confirm") return { status: "error" };
+    const { userId } = barberLoginInput.parse(input);
+    const preview = await previewDelete(getDb(), userId, new Date());
+    return preview ? { status: "confirm", preview } : { status: "not_found" };
   } catch (error) {
     logError("deleteAccountAction", error);
     return { status: "error" };

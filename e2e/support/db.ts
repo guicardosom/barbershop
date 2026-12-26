@@ -116,3 +116,28 @@ export async function moveOnlyBooking(minutesFromNow: number) {
     ),
   );
 }
+
+/** A Thursday at least three days ahead, early afternoon in Toronto: every seeded barber works then. */
+export function comingThursday(): Date {
+  const when = new Date(Date.now() + 3 * 86_400_000);
+  while (when.getUTCDay() !== 4) when.setUTCDate(when.getUTCDate() + 1);
+  when.setUTCHours(19, 0, 0, 0);
+  return when;
+}
+
+/** A finished visit, for the customer screens. */
+export async function pastVisit(name: string, email: string) {
+  await withOwner(async (client) => {
+    const customer = await client.query(
+      "INSERT INTO customers (name, email, phone) VALUES ($1, $2, '(416) 555-0188') RETURNING id",
+      [name, email],
+    );
+    await client.query(
+      `INSERT INTO appointments
+         (barber_id, service_id, customer_id, source, status, starts_at, ends_at, price_cents)
+       VALUES ($1, $2, $3, 'online', 'completed', now() - interval '3 days',
+         now() - interval '3 days' + interval '30 minutes', 3500)`,
+      [BARBER_IDS.marco, HAIRCUT_ID, customer.rows[0].id],
+    );
+  });
+}

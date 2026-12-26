@@ -4,7 +4,6 @@
 // asking itself, and the function it calls validates the input with Zod and
 // checks whose schedule it is.
 
-import { after } from "next/server";
 import { requireOwner, requireStaff } from "@/auth/require";
 import { markVisit, type MarkResult } from "@/booking/mark-visit";
 import { reassignBooking, type ReassignResult } from "@/booking/reassign";
@@ -16,33 +15,20 @@ import {
   type ApproveResult,
   type DecideResult,
   type RequestResult,
-  type StaffDeps,
 } from "@/booking/time-off";
 import { addWalkIn, removeWalkIn, type RemoveWalkInResult, type WalkInResult } from "@/booking/walk-in";
-import { getDb } from "@/db";
-import { sendQueued } from "@/email/send-queued";
 import { logError } from "@/lib/log-error";
+import { staffDeps } from "./staff-deps";
 
 type Failed = { ok: false; reason: "error" };
 const failed: Failed = { ok: false, reason: "error" };
-
-function deps(): StaffDeps {
-  const db = getDb();
-  return {
-    db,
-    now: () => new Date(),
-    // After the answer, so nobody waits for Resend.
-    onEmailQueued: (emailId) =>
-      after(() => sendQueued(db, emailId).catch((error) => logError("sendQueued", error))),
-  };
-}
 
 // The guard stays outside the try: its redirect is thrown, and must reach Next.
 
 export async function addWalkInAction(input: unknown): Promise<WalkInResult | Failed> {
   const staff = await requireStaff();
   try {
-    return await addWalkIn(input, staff, deps());
+    return await addWalkIn(input, staff, staffDeps());
   } catch (error) {
     logError("addWalkInAction", error);
     return failed;
@@ -52,7 +38,7 @@ export async function addWalkInAction(input: unknown): Promise<WalkInResult | Fa
 export async function removeWalkInAction(input: unknown): Promise<RemoveWalkInResult | Failed> {
   const staff = await requireStaff();
   try {
-    return await removeWalkIn(input, staff, deps());
+    return await removeWalkIn(input, staff, staffDeps());
   } catch (error) {
     logError("removeWalkInAction", error);
     return failed;
@@ -62,7 +48,7 @@ export async function removeWalkInAction(input: unknown): Promise<RemoveWalkInRe
 export async function markVisitAction(input: unknown): Promise<MarkResult | Failed> {
   const staff = await requireStaff();
   try {
-    return await markVisit(input, staff, deps());
+    return await markVisit(input, staff, staffDeps());
   } catch (error) {
     logError("markVisitAction", error);
     return failed;
@@ -72,7 +58,7 @@ export async function markVisitAction(input: unknown): Promise<MarkResult | Fail
 export async function reassignAction(input: unknown): Promise<ReassignResult | Failed> {
   const staff = await requireOwner();
   try {
-    return await reassignBooking(input, staff, deps());
+    return await reassignBooking(input, staff, staffDeps());
   } catch (error) {
     logError("reassignAction", error);
     return failed;
@@ -82,7 +68,7 @@ export async function reassignAction(input: unknown): Promise<ReassignResult | F
 export async function requestTimeOffAction(input: unknown): Promise<RequestResult | Failed> {
   const staff = await requireStaff();
   try {
-    return await requestTimeOff(input, staff, deps());
+    return await requestTimeOff(input, staff, staffDeps());
   } catch (error) {
     logError("requestTimeOffAction", error);
     return failed;
@@ -92,7 +78,7 @@ export async function requestTimeOffAction(input: unknown): Promise<RequestResul
 export async function approveTimeOffAction(input: unknown): Promise<ApproveResult | Failed> {
   const staff = await requireOwner();
   try {
-    return await approveTimeOff(input, staff, deps());
+    return await approveTimeOff(input, staff, staffDeps());
   } catch (error) {
     logError("approveTimeOffAction", error);
     return failed;
@@ -102,7 +88,7 @@ export async function approveTimeOffAction(input: unknown): Promise<ApproveResul
 export async function refuseTimeOffAction(input: unknown): Promise<DecideResult | Failed> {
   const staff = await requireOwner();
   try {
-    return await refuseTimeOff(input, staff, deps());
+    return await refuseTimeOff(input, staff, staffDeps());
   } catch (error) {
     logError("refuseTimeOffAction", error);
     return failed;
@@ -114,7 +100,7 @@ export async function removeTimeOffAction(
 ): Promise<Awaited<ReturnType<typeof removeTimeOff>> | Failed> {
   const staff = await requireStaff();
   try {
-    return await removeTimeOff(input, staff, deps());
+    return await removeTimeOff(input, staff, staffDeps());
   } catch (error) {
     logError("removeTimeOffAction", error);
     return failed;

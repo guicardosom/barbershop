@@ -25,6 +25,8 @@ export type CustomerMatch = {
   /** Sent back when anonymizing, so only what was shown is changed. */
   customerIds: string[];
   names: string[];
+  /** The latest one given, or null. */
+  phone: string | null;
   /** Newest first. */
   visits: CustomerVisit[];
   /** A visit still to come or going on: nothing can be deleted yet. */
@@ -40,7 +42,7 @@ export type AnonymizeResult =
 
 async function findMatch(db: Db | Tx, email: string, now: Date, lock: boolean) {
   const rowsQuery = db
-    .select({ id: customers.id, name: customers.name })
+    .select({ id: customers.id, name: customers.name, phone: customers.phone })
     .from(customers)
     .where(sql`lower(${customers.email}) = ${email}`)
     .orderBy(asc(customers.createdAt), asc(customers.id));
@@ -72,6 +74,7 @@ async function findMatch(db: Db | Tx, email: string, now: Date, lock: boolean) {
   return {
     customerIds,
     names: [...new Set(rows.map((r) => r.name))],
+    phone: rows.findLast((r) => r.phone)?.phone ?? null,
     visits,
     upcoming: visits.some((v) => v.status === "booked" && v.endsAt > now),
   };

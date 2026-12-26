@@ -194,7 +194,7 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 
 Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, from a time on the first day to a time on the last.
 
-### Step 8: Owner management (in progress)
+### Step 8: Owner management (done)
 
 1. Create, edit and deactivate services and barbers (F10).
 2. Set which services each barber offers, and their working hours.

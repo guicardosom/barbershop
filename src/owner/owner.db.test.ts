@@ -118,7 +118,7 @@ const needsBarber = async (token: string) => (await getManagedBooking(app.db, to
 async function confirmed(change: (seen: string[]) => Promise<BarberChangeResult>) {
   const first = await change([]);
   if (first.ok || first.reason !== "confirm") throw new Error("expected a list to confirm");
-  expect(await change(first.affected.map((a) => a.id))).toEqual({ ok: true });
+  expect(await change(first.affected.map((a) => a.id))).toMatchObject({ ok: true });
   return first.affected;
 }
 
@@ -140,13 +140,13 @@ describe("a change that leaves a booking without its barber", () => {
     expect(await offers()).toHaveLength(0);
     expect(await getBarber(app.db, ana)).toMatchObject({ active: true, serviceIds: [haircut], hours: [{ end: "17:00" }] });
 
-    expect(await change([booking.appointmentId])).toEqual({ ok: true });
+    expect(await change([booking.appointmentId])).toMatchObject({ ok: true });
     expect(await needsBarber(booking.manageToken)).toBe(true);
     expect(await offers()).toMatchObject([{ appointmentId: booking.appointmentId, previousBarberId: ana, proposedBarberId: ben }]);
     expect((await send()).map((e) => e.subject)).toContain("Your barber is not available: Ben is free at the same time");
 
     // A double tap saves and queues nothing more.
-    expect(await change([booking.appointmentId])).toEqual({ ok: true });
+    expect(await change([booking.appointmentId])).toMatchObject({ ok: true });
     expect(await offers()).toHaveLength(1);
   });
 
@@ -169,7 +169,7 @@ describe("a change that leaves a booking without its barber", () => {
     await owner.insert(appointments).values([
       { barberId: ana, serviceId: haircut, source: "walk_in", startsAt: new Date("2027-01-05T21:00:00Z"), endsAt: new Date("2027-01-05T21:30:00Z"), priceCents: 3500 },
     ]);
-    expect(await setBarberHours({ barberId: ana, hours: morningOnly }, boss, deps())).toEqual({ ok: true });
+    expect(await setBarberHours({ barberId: ana, hours: morningOnly }, boss, deps())).toMatchObject({ ok: true });
     expect(await needsBarber(early.manageToken)).toBe(false);
     expect(await offers()).toHaveLength(0);
   });
@@ -187,14 +187,14 @@ describe("a change that leaves a booking without its barber", () => {
       { weekday: 2, start: "09:00", end: "11:00" },
       { weekday: 2, start: "11:00", end: "11:15" },
     ];
-    expect(await setBarberHours({ barberId: ana, hours: touching }, boss, deps(now))).toEqual({ ok: true });
+    expect(await setBarberHours({ barberId: ana, hours: touching }, boss, deps(now))).toMatchObject({ ok: true });
     expect((await getManagedBooking(app.db, result.manageToken, now))!.barberUnavailable).toBe(false);
   });
 
   it("does not send the offer once the change is undone", async () => {
     await book();
     await confirmed((seen) => setBarberActive({ barberId: ana, active: false, seen }, boss, deps()));
-    expect(await setBarberActive({ barberId: ana, active: true }, boss, deps())).toEqual({ ok: true });
+    expect(await setBarberActive({ barberId: ana, active: true }, boss, deps())).toMatchObject({ ok: true });
     expect((await send()).map((e) => e.subject).join()).not.toContain("not available");
     expect(await offers()).toMatchObject([{ status: "skipped" }]);
   });

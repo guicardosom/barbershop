@@ -4,7 +4,7 @@
 // A change that would leave booked visits without a barber is shown first and
 // saved only as shown; those customers are then offered another barber (D-99).
 // Each write locks the barber's row first (D-32), then the appointments.
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
 import { deleteBarberAccount, type DeleteResult } from "../auth/accounts";
 import {
   notify,
@@ -30,7 +30,9 @@ import { inTransaction, lockNames, type Refusal } from "./write";
 /** The affected bookings are not the ones the screen showed. Nothing was saved. */
 type Unconfirmed = { ok: false; reason: "confirm"; affected: Affected[] };
 
-export type BarberChangeResult = { ok: true } | Refusal | Unconfirmed;
+export type BarberChangeResult =
+  /** `affected` are the bookings whose customers were just emailed. */
+  { ok: true; affected: Affected[] } | Refusal | Unconfirmed;
 
 export type SaveBarberResult =
   | { ok: true; id: string }
@@ -121,6 +123,15 @@ export async function renameBarber(
   });
 }
 
+/**
+ * Who would be offered another barber if this one stopped being booked, for the
+ * screens that ask before anything is tried. Changes nothing.
+ */
+export async function previewRemoval(db: Db, barberId: string, now: Date): Promise<Affected[]> {
+  const rows = await upcomingBookings(db, barberId, now, { where: not(needsNewBarber) });
+  return withReplacements(db, rows, now);
+}
+
 /** Thrown to roll the change back. */
 class Unshown extends Error {
   constructor(readonly affected: Affected[]) {
@@ -131,7 +142,7 @@ class Unshown extends Error {
 /**
  * Runs `change` and offers another barber to the bookings it newly affects.
  * The barber's row must be locked already. Throws Unshown, undoing everything,
- * if any of them was not on the screen. Returns the queued email ids.
+ * if any of them was not on the screen.
  */
 async function applyAndNotify(
   tx: Tx,
@@ -139,7 +150,7 @@ async function applyAndNotify(
   seen: string[],
   now: Date,
   change: () => Promise<void>,
-): Promise<string[]> {
+): Promise<{ affected: Affected[]; queued: string[] }> {
   // Held so a cancel cannot slip in between the two looks.
   await upcomingBookings(tx, barberId, now, { lock: true });
   const needing = () => upcomingBookings(tx, barberId, now, { where: needsNewBarber });
@@ -148,7 +159,7 @@ async function applyAndNotify(
   const newly = (await needing()).filter((a) => !before.has(a.id));
   const affected = await withReplacements(tx, newly, now);
   if (affected.length > 0 && !sameBookings(affected, seen)) throw new Unshown(affected);
-  return notify(tx, barberId, affected);
+  return { affected, queued: await notify(tx, barberId, affected) };
 }
 
 async function changeBarber(
@@ -165,8 +176,8 @@ async function changeBarber(
           if (!(await lockBarberRow(tx, barberId))) {
             return { result: { ok: false as const, reason: "not_found" as const }, queued: [] };
           }
-          const queued = await applyAndNotify(tx, barberId, seen, deps.now(), () => change(tx));
-          return { result: { ok: true as const }, queued };
+          const { affected, queued } = await applyAndNotify(tx, barberId, seen, deps.now(), () => change(tx));
+          return { result: { ok: true as const, affected }, queued };
         }),
       deps.sleep,
     );
@@ -266,7 +277,7 @@ export async function deleteBarberLogin(
   try {
     const result = await deleteBarberAccount(deps.db, userId, deps.now(), async (tx, barberId, hide) => {
       try {
-        queued = await applyAndNotify(tx, barberId, seen, deps.now(), hide);
+        ({ queued } = await applyAndNotify(tx, barberId, seen, deps.now(), hide));
       } catch (error) {
         // deleteBarberAccount strips errors down to a code, so keep the list here.
         if (error instanceof Unshown) unshown = error.affected;
