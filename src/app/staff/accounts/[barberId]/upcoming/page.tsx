@@ -42,7 +42,7 @@ async function Upcoming({ params }: Pick<Props, "params">) {
       ) : (
         <>
           <Alert tone="warning" title={upcomingTitle(appointments.length)}>
-            Contact each customer and move or cancel the booking by hand.
+            Online customers can choose another barber by their private link. Walk-ins you handle by hand.
           </Alert>
           <AppointmentList appointments={appointments} />
         </>

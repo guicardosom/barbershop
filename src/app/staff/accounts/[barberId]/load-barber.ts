@@ -15,7 +15,7 @@ export async function loadBarber(params: Promise<{ barberId: string }>) {
 
 /** The barber, only if they have a barber login (not the owner's). */
 export async function loadBarberWithLogin(params: Promise<{ barberId: string }>) {
-  const { name, userId, email, role } = await loadBarber(params);
+  const { barberId, name, userId, email, role } = await loadBarber(params);
   if (!userId || !email || role !== "barber") redirect("/staff/accounts");
-  return { name, userId, email };
+  return { barberId, name, userId, email };
 }

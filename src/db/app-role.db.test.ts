@@ -20,9 +20,9 @@ const LOGIN = "barbershop_test_web";
 const EXPECTED: Record<string, string[]> = {
   account: ["SELECT", "INSERT", "UPDATE"],
   appointments: ["SELECT", "INSERT", "UPDATE"],
-  barber_services: ["SELECT", "INSERT"],
+  barber_services: ["SELECT", "INSERT", "DELETE"],
   barbers: ["SELECT", "INSERT", "UPDATE"],
-  customers: ["SELECT", "INSERT"],
+  customers: ["SELECT", "INSERT", "UPDATE"],
   emails: ["SELECT", "INSERT", "UPDATE"],
   rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   services: ["SELECT", "INSERT", "UPDATE"],
@@ -30,7 +30,7 @@ const EXPECTED: Record<string, string[]> = {
   time_off: ["SELECT", "INSERT", "UPDATE", "DELETE"],
   user: ["SELECT", "INSERT", "DELETE"],
   verification: [],
-  working_hours: ["SELECT", "INSERT", "UPDATE"],
+  working_hours: ["SELECT", "INSERT", "UPDATE", "DELETE"],
 };
 const PRIVILEGES = [
   "SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER",

@@ -35,6 +35,8 @@ export type EmailDetails = {
   sameDay?: boolean;
   /** For "barber_unavailable": who is free at the same time, if anyone. */
   proposedName?: string;
+  /** For "barber_unavailable": the service is gone, so it can only be cancelled. */
+  cancelOnly?: boolean;
 };
 
 /** The customer emails: every kind but the one to the owner. */
@@ -74,15 +76,23 @@ function wording(details: EmailDetails): {
         intro: "Here are the new details of your appointment.",
       };
     case "barber_unavailable": {
-      const { proposedName } = details;
+      const { proposedName, cancelOnly } = details;
+      if (cancelOnly && !proposedName) {
+        return {
+          subject: "Your barber is not available",
+          preview: "Your booking has not changed yet.",
+          heading: "Your barber is not available",
+          intro: `${barberName} can't do your appointment, and this service can't be moved online. Open your booking to cancel it, or call the shop.`,
+        };
+      }
       return {
         subject: proposedName
-          ? `Your barber is away: ${proposedName} is free at the same time`
-          : "Your barber is away: please pick another time",
+          ? `Your barber is not available: ${proposedName} is free at the same time`
+          : "Your barber is not available: please pick another time",
         preview: proposedName
           ? "Your booking has not changed yet."
           : "No one else is free at your time.",
-        heading: "Your barber is away",
+        heading: "Your barber is not available",
         intro: proposedName
           ? `${barberName} can't do your appointment. ${proposedName} is free at the same time. Open your booking to accept, choose another barber or time, or cancel.`
           : `${barberName} can't do your appointment, and no other barber is free at that time. Open your booking to pick another time, or cancel.`,
@@ -156,7 +166,7 @@ export function renderEmail(details: EmailDetails): EmailContent {
   const unavailable = kind === "barber_unavailable";
   const rows: [string, string][] = [
     ["Service", `${details.serviceName} · ${Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000)} min`],
-    ["Barber", unavailable ? `${details.barberName} (away)` : details.barberName],
+    ["Barber", unavailable ? `${details.barberName} (not available)` : details.barberName],
     ...(unavailable && details.proposedName
       ? [["Offered", `${details.proposedName}, same time`] as [string, string]]
       : []),

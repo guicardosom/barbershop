@@ -5,7 +5,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { appointments, barbers, customers, emails, services } from "../db/schema";
 import { changeRefusal } from "./change-booking";
 import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
-import { inApprovedTimeOff, listBarbersForService, type Db } from "./queries";
+import { needsNewBarber, listBarbersForService, type Db } from "./queries";
 import { findReplacements, type Replacement } from "./replacement";
 
 /** What the customer can do with the booking right now. The actions check again. */
@@ -47,7 +47,7 @@ export async function getManagedBooking(
   const [row] = await db
     .select({
       id: appointments.id,
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
       status: appointments.status,
       serviceId: appointments.serviceId,
       serviceName: services.name,

@@ -52,7 +52,7 @@ type Props = {
 
 export function ManageFlow({ token, booking, nowIso }: Props) {
   const search = useSearchParams();
-  // A barber who is away is not the starting choice: the offered one is.
+  // A barber who cannot do it is not the starting choice: the offered one is.
   const currentBarber = booking.barberUnavailable
     ? (booking.offer?.id ?? "any")
     : booking.barbers.some((b) => b.id === booking.barberId)
@@ -358,7 +358,7 @@ export function ManageFlow({ token, booking, nowIso }: Props) {
         refreshKey={refreshKey}
         requestHeaders={{ "x-manage-token": token }}
         // Choosing the time the booking already has would change nothing.
-        // A barber who is away has no times to hide, and the same time with
+        // A barber who cannot do it has no times to hide, and the same time with
         // someone else is exactly what may be wanted.
         hiddenStart={
           !booking.barberUnavailable && (barberId === booking.barberId || barberId === "any")
@@ -543,7 +543,7 @@ function Overview({
   );
 }
 
-/** The booked barber will be away (docs/design/07-manage-barber-unavailable-*). */
+/** The booked barber cannot do it (docs/design/07-manage-barber-unavailable-*). */
 function BarberAway({
   booking,
   headingRef,
@@ -571,7 +571,7 @@ function BarberAway({
 
   return (
     <Screen>
-      <Heading headingRef={headingRef}>Your barber is away</Heading>
+      <Heading headingRef={headingRef}>Your barber is not available</Heading>
       {problem ? (
         <ProblemAlert problem={problem} button={`Accept ${booking.offer?.name ?? ""}`} />
       ) : taken && booking.offer ? (
@@ -580,15 +580,15 @@ function BarberAway({
           Choose another barber or time, or cancel.
         </Alert>
       ) : offer ? (
-        <Alert tone="warning" title={`${away} is away at your appointment time`}>
+        <Alert tone="warning" title={`${away} is not available at your appointment time`}>
           Your booking has not changed yet. {offer.name} is free at the same time.
         </Alert>
       ) : (
-        <Alert tone="warning" title={`${away} is away, and no one else is free`}>
+        <Alert tone="warning" title={`${away} is not available, and no one else is free`}>
           Your booking has not changed yet. No other barber is free at {formatTime(start)}.
         </Alert>
       )}
-      <BookingDetails booking={{ ...booking, barberName: `${away} (away)`, customerName: null }} />
+      <BookingDetails booking={{ ...booking, barberName: `${away} (not available)`, customerName: null }} />
       {offer ? (
         <MoveBox
           label="Offered"

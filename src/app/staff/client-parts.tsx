@@ -16,6 +16,15 @@ export function useReady(): boolean {
   );
 }
 
+/** After a refused submit, moves focus to the form's first invalid field. */
+export function useFocusInvalid(errors: object) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
+  return ref;
+}
+
 /** Moves focus to the element whenever `signal` goes up, so it is read out. */
 export function useFocusOn<T extends HTMLElement>(signal: unknown) {
   const ref = useRef<T>(null);

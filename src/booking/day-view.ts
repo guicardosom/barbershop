@@ -6,7 +6,7 @@ import { scheduleBarberId, type Staff } from "../auth/staff";
 import { appointments, barbers, customers, services, timeOff, workingHours } from "../db/schema";
 import { shopDay } from "./availability";
 import { SHOP_ZONE } from "./config";
-import { inApprovedTimeOff } from "./queries";
+import { needsNewBarber } from "./queries";
 import { findReplacements, type Replacement } from "./replacement";
 import { dayInput } from "./staff-input";
 import type { StaffActor, StaffDeps } from "./time-off";
@@ -97,7 +97,7 @@ export async function getDay(raw: unknown, staff: StaffActor, deps: StaffDeps): 
       customerName: customers.name,
       phone: customers.phone,
       email: customers.email,
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
     })
     .from(appointments)
     .innerJoin(services, eq(services.id, appointments.serviceId))

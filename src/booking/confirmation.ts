@@ -4,7 +4,7 @@
 import { and, eq, ne } from "drizzle-orm";
 import { appointments, barbers, customers, services } from "../db/schema";
 import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
-import { inApprovedTimeOff, type Db } from "./queries";
+import { needsNewBarber, type Db } from "./queries";
 
 export type Confirmation = {
   serviceName: string;
@@ -31,7 +31,7 @@ export async function getConfirmation(db: Db, token: string): Promise<Confirmati
       endsAt: appointments.endsAt,
       customerName: customers.name,
       status: appointments.status,
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
     })
     .from(appointments)
     .innerJoin(services, eq(services.id, appointments.serviceId))
