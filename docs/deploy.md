@@ -186,7 +186,7 @@ To give the app login a new password later, run `pnpm db:app-login --reset`, the
 ## 4. Deploy and check
 
 1. Click **Deploy**. The first build takes about a minute.
-2. Open the deployment URL. You should see **Barbershop booking** and "The app is running."
+2. Open the deployment URL. You should see the shop's home page, with a "Book an appointment" button.
 3. Open `<your-url>/api/health`. You should see `{"status":"ok","database":"up","timestamp":"..."}`.
 
 If you add or change an environment variable after the first deploy, redeploy for it to take effect: **Deployments**, the three-dot menu on the latest one, **Redeploy**.

@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: Dec 26, 2026 (through the step 8 server logic)
+Last updated: Dec 26, 2026 (through step 9)
 
 Every decision made for this project, with why it was made and what it costs. `docs/plan.md` says what to build and in what order, `docs/architecture.md` shows how the code is laid out, and this file says why it is that way.
 
@@ -118,6 +118,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-98 | Staff see a phone number, and an email only when there is none | 7 | Active |
 | D-101 | Details are deleted only when no visit is left to come | 8 | Replaced by D-103 |
 | D-103 | Customers' details are erased 30 days after the visit | 8 | Active |
+| D-104 | No page can be framed | 9 | Active |
 
 **Booking screens**
 
@@ -576,6 +577,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Tradeoff:** a customer who asks sooner cannot be erased in the app before the 30 days are up, and an older visit cannot be traced to a person. The job runs only in production, so elsewhere it has to be called by hand. Resend's logs and Neon's restore history keep copies for a while.
 - **Step:** 8 · **Status:** Active
 
+### D-104 No page can be framed
+- **Decision:** every page sends `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`, and no `X-Powered-By`.
+- **Why:** another site cannot lay the staff buttons, or a customer's cancel button, under its own.
+- **Tradeoff:** the shop cannot embed the booking form in another website. There is no full content security policy: scripts and styles are not restricted.
+- **Step:** 9 · **Status:** Active
+
 ## Booking screens
 
 ### D-53 One check for the time list and the booking
@@ -711,7 +718,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 4 · **Status:** Active
 
 ### D-74 Accessibility: axe on the main screens, plus a manual pass
-- **Decision:** axe runs on the main screens and the error states (`@axe-core/playwright`, a dev dependency only).
+- **Decision:** axe runs on the main screens and the error states (`@axe-core/playwright`, a dev dependency only), and the same tests check for sideways scrolling at 320 px, the width WCAG 2.1 reflow asks for. Step 9 added a scripted keyboard walk of the screens, run once.
 - **Tradeoff:** axe finds only part of the problems, so a keyboard and screen-reader pass stays manual.
 - **Step:** 4 · **Status:** Active
 

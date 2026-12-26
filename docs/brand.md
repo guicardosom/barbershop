@@ -1,12 +1,12 @@
 # Brand and design
 
-The shop is made up. Its name, phone number and address are placeholders.
+The shop is made up. Its name, phone number and address are fictional.
 
 | Item    | Value                                                                    |
 |---------|--------------------------------------------------------------------------|
 | Name    | Kingsman Barbershop                                                      |
 | Phone   | (416) 555-0123 (fictional: 555-0100 to 555-0199 is reserved for fiction) |
-| Address | `[SHOP ADDRESS], Toronto, ON` (placeholder)                              |
+| Address | `123 Example Street, Toronto, ON` (fictional)                            |
 
 All three live in one place, `src/lib/shop.ts`.
 
