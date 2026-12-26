@@ -31,6 +31,8 @@ export async function resetState() {
     await client.query("UPDATE barbers SET active = true, user_id = NULL");
     await client.query(`DELETE FROM "user" WHERE role = 'barber'`);
     await client.query("UPDATE services SET active = true");
+    // Hours a test added; the seed's rows have fixed ids.
+    await client.query("DELETE FROM working_hours WHERE id::text NOT LIKE '00000000-0000-4000-8003-%'");
   });
 }
 
@@ -106,15 +108,30 @@ export async function restoreSeed() {
   });
 }
 
-/** Moves the only booking, to get near or past its time without waiting. */
+/**
+ * Moves the only booking, to get near or past its time without waiting. Its
+ * barber is given hours over the new time: outside them it would need a new
+ * barber (D-99), and whether it is depends on when the test runs.
+ */
 export async function moveOnlyBooking(minutesFromNow: number) {
-  await withOwner((client) =>
-    client.query(
+  await withOwner(async (client) => {
+    // Never past the shop's midnight, as hours belong to one weekday.
+    await client.query(
       `UPDATE appointments SET starts_at = now() + make_interval(mins => $1),
-         ends_at = now() + make_interval(mins => $1 + 30)`,
+         ends_at = LEAST(
+           now() + make_interval(mins => $1 + 30),
+           ((((now() + make_interval(mins => $1)) AT TIME ZONE 'America/Toronto')::date + 1)::timestamp
+             AT TIME ZONE 'America/Toronto'))`,
       [minutesFromNow],
-    ),
-  );
+    );
+    await client.query(
+      `INSERT INTO working_hours (barber_id, weekday, start_time, end_time)
+       SELECT barber_id, EXTRACT(ISODOW FROM starts), starts::time,
+         CASE WHEN ends::date > starts::date THEN '24:00'::time ELSE ends::time END
+       FROM (SELECT barber_id, starts_at AT TIME ZONE 'America/Toronto' AS starts,
+         ends_at AT TIME ZONE 'America/Toronto' AS ends FROM appointments) AS moved`,
+    );
+  });
 }
 
 /** A Thursday at least three days ahead, early afternoon in Toronto: every seeded barber works then. */
