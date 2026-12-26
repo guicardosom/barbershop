@@ -14,7 +14,6 @@ import {
   appointments,
   barberServices,
   barbers,
-  customers,
   emails,
   services,
   user,
@@ -34,7 +33,6 @@ import {
   setBarberServices,
   type BarberChangeResult,
 } from "./barbers";
-import { anonymizeCustomer, DELETED_NAME, findCustomer } from "./customers";
 import { createService, listServices, setServiceActive, updateService } from "./services";
 
 const { pool, db: owner } = createTestDb();
@@ -354,45 +352,8 @@ describe("barbers", () => {
       setBarberServices({ barberId: ana, serviceIds: [] }, barberActor, deps()),
       setBarberHours({ barberId: ana, hours: [] }, barberActor, deps()),
       deleteBarberLogin({ userId: "boss" }, barberActor, deps()),
-      findCustomer({ email: "sam@example.com" }, barberActor, deps()),
-      anonymizeCustomer({ email: "sam@example.com" }, barberActor, deps()),
     ];
     for (const result of await Promise.all(calls)) expect(result).toEqual({ ok: false, reason: "forbidden" });
-  });
-});
-
-describe("deleting a customer's details", () => {
-  const after = new Date("2027-01-06T12:00:00Z");
-
-  it("waits while a visit is still to come", async () => {
-    await book();
-    expect(await anonymizeCustomer({ email: "sam@example.com" }, boss, deps())).toEqual({ ok: false, reason: "upcoming" });
-    expect(await owner.select().from(customers)).toMatchObject([{ name: "Sam" }]);
-  });
-
-  it("empties every row with that email and keeps the visits", async () => {
-    await book(AT_10, ana, "Sam@Example.com");
-    await book(AT_15, ben);
-    await book(AT_10, ben, "other@example.com");
-    const d = deps(after);
-    const found = await findCustomer({ email: "SAM@example.com" }, boss, d);
-    if (!found.ok || !found.match) throw new Error("not found");
-    expect(found.match).toMatchObject({ names: ["Sam"], upcoming: false });
-    expect(found.match.visits).toHaveLength(2);
-
-    const stale = await anonymizeCustomer({ email: "sam@example.com", seen: found.match.customerIds.slice(1) }, boss, d);
-    expect(stale).toMatchObject({ ok: false, reason: "confirm" });
-    expect(await anonymizeCustomer({ email: "sam@example.com", seen: found.match.customerIds }, boss, d)).toEqual({ ok: true });
-
-    const rows = await owner.select().from(customers).orderBy(asc(customers.email));
-    expect(rows.map((r) => [r.name, r.email, r.phone])).toEqual([
-      [DELETED_NAME, "", null],
-      [DELETED_NAME, "", null],
-      ["Sam", "other@example.com", null],
-    ]);
-    expect(await owner.select().from(appointments)).toHaveLength(3);
-    const mine = found.match.visits.map((v) => v.id);
-    expect((await emailRows()).filter((e) => mine.includes(e.appointmentId!)).map((e) => e.status)).toEqual(["skipped", "skipped"]);
   });
 });
 

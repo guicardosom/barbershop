@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anonymizeInput, barberHoursInput, newServiceInput } from "./input";
+import { barberHoursInput, newServiceInput } from "./input";
 
 const barberId = "00000000-0000-4000-8002-000000000001";
 const hours = (...rows: [weekday: number, start: string, end: string][]) =>
@@ -46,10 +46,4 @@ describe("newServiceInput", () => {
       expect(newServiceInput.safeParse({ ...valid, ...change }).success).toBe(false);
     },
   );
-});
-
-describe("anonymizeInput", () => {
-  it("lower-cases the email", () => {
-    expect(anonymizeInput.parse({ email: " Sam@Example.com " }).email).toBe("sam@example.com");
-  });
 });

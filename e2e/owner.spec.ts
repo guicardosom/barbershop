@@ -2,7 +2,7 @@
 // desktop width.
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { BARBER_IDS, bookElsewhere, comingThursday, pastVisit, restoreSeed } from "./support/db";
+import { BARBER_IDS, bookElsewhere, comingThursday, restoreSeed } from "./support/db";
 import { E2E_OWNER_EMAIL } from "./support/env";
 import {
   bookButton,
@@ -174,41 +174,4 @@ test("barbers: add, rename, deactivate with a booking, reactivate", async ({ pag
   await checkScreen(page);
   await button(page, "Reactivate").click();
   await expect(heading(page)).toHaveText("Barber reactivated");
-});
-
-test("a customer's details are erased, but not while a visit is coming", async ({ page }) => {
-  await pastVisit("Priya Shah", "priya.shah@example.com");
-  await bookElsewhere(BARBER_IDS.marco, comingThursday().toISOString());
-  await asOwner(page);
-  await link(page, "Customers").click();
-  await checkScreen(page);
-
-  const search = async (email: string) => {
-    await input(page, "Customer's email").fill(email);
-    await button(page, "Search").click();
-  };
-  await search("priya.shah@");
-  await expect(page.getByText("Enter an email like name@example.com.")).toBeVisible();
-  await checkScreen(page);
-
-  await search("else@example.com");
-  await expect(page.getByText("Can't erase yet")).toBeVisible();
-  await expect(button(page, "Erase details")).toHaveCount(0);
-  await checkScreen(page);
-  await button(page, "Search again").click();
-
-  await search("Priya.Shah@example.com");
-  await expect(heading(page)).toHaveText("Customer found");
-  // The email never goes into the address.
-  await expect(page).toHaveURL(/\/staff\/customers$/);
-  await checkScreen(page);
-  await button(page, "Erase details").click();
-  await checkScreen(page);
-  await button(page, "Yes, erase details").click();
-  await expect(heading(page)).toHaveText("Details erased");
-  await checkScreen(page);
-  await button(page, "Search another customer").click();
-  await search("priya.shah@example.com");
-  await expect(page.getByText("No customer found")).toBeVisible();
-  await checkScreen(page);
 });

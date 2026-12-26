@@ -14,7 +14,6 @@ import {
   setBarberHours,
   setBarberServices,
 } from "@/owner/barbers";
-import { anonymizeCustomer, findCustomer } from "@/owner/customers";
 import { createService, setServiceActive, updateService } from "@/owner/services";
 import { staffDeps } from "./staff-deps";
 
@@ -65,12 +64,4 @@ export async function setBarberServicesAction(input: unknown) {
 
 export async function setBarberHoursAction(input: unknown) {
   return asOwner("setBarberHoursAction", setBarberHours, input);
-}
-
-export async function findCustomerAction(input: unknown) {
-  return asOwner("findCustomerAction", findCustomer, input);
-}
-
-export async function anonymizeCustomerAction(input: unknown) {
-  return asOwner("anonymizeCustomerAction", anonymizeCustomer, input);
 }
