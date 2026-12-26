@@ -27,6 +27,7 @@ import {
   createBarber,
   deleteBarberLogin,
   getBarber,
+  listBarbers,
   renameBarber,
   setBarberActive,
   setBarberHours,
@@ -255,6 +256,12 @@ describe("services", () => {
 });
 
 describe("barbers", () => {
+  it("lists active ones first, then by name", async () => {
+    await setBarberActive({ barberId: ana, active: false }, boss, deps());
+    await createBarber({ name: "Cam" }, boss, deps());
+    expect((await listBarbers(app.db)).map((b) => b.name)).toEqual(["Ben", "Cam", "Ana"]);
+  });
+
   it("adds one with nothing to book, and renames", async () => {
     const added = await createBarber({ name: "Cam" }, boss, deps());
     if (!added.ok) throw new Error(added.reason);

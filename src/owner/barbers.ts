@@ -4,7 +4,7 @@
 // A change that would leave booked visits without a barber is shown first and
 // saved only as shown; those customers are then offered another barber (D-99).
 // Each write locks the barber's row first (D-32), then the appointments.
-import { and, asc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
 import { deleteBarberAccount, type DeleteResult } from "../auth/accounts";
 import {
   notify,
@@ -39,11 +39,12 @@ export type SaveBarberResult =
   | Refusal
   | { ok: false; reason: "duplicate_name" };
 
+/** Active barbers first, so former ones do not get in the way. By name within each. */
 export async function listBarbers(db: Db) {
   return db
     .select({ id: barbers.id, name: barbers.name, active: barbers.active })
     .from(barbers)
-    .orderBy(asc(barbers.name));
+    .orderBy(desc(barbers.active), asc(barbers.name));
 }
 
 /** One barber with their services and week, or undefined. */
