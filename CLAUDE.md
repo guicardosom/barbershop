@@ -6,7 +6,7 @@ Portfolio demo: customers book a haircut online as guests and the shop is never 
 
 ## Rules (always follow)
 
-- **Ask before adding any dependency that is not in the plan.** Supporting packages for a planned tool (for example types) are fine, but say so. Zod and Luxon are in the plan and are not installed yet: install each when the step that needs it starts, without asking again.
+- **Ask before adding any dependency that is not in the plan.** Supporting packages for a planned tool (for example types) are fine, but say so.
 - **Never read or print `.env.local`.** Do not open it, cat it, grep it or echo its values. `.env.example` holds the placeholder names.
 - **Never change the database through Neon's tools** (MCP, console SQL, CLI). Schema changes go only through Drizzle migrations: edit `src/db/schema.ts`, run `pnpm db:generate`, review the SQL, then `pnpm db:migrate`.
 - Work one step of the build order at a time. Show a short plan and wait for approval before writing code.

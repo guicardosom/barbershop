@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 // confirmation page. A token lasts 300 seconds and can be checked once, so the
 // parent asks for a new widget (`attempt`) after every submit and every failure.
 //
-// The server does not check the token yet (build step 4.3 adds that).
+// The server checks the token with Cloudflare before it books (src/lib/turnstile.ts).
 
 export type TurnstileStatus = "loading" | "ready" | "failed" | "expired";
 
