@@ -70,8 +70,8 @@ describe("renderEmail", () => {
 
   it("offers another barber without saying the booking is cancelled", () => {
     const email = renderEmail({ ...details, kind: "barber_unavailable", proposedName: "Marco" });
-    expect(email.subject).toBe("Your barber is away: Marco is free at the same time");
-    expect(email.text).toContain("Barber: Dana (away)");
+    expect(email.subject).toBe("Your barber is not available: Marco is free at the same time");
+    expect(email.text).toContain("Barber: Dana (not available)");
     expect(email.text).toContain("Offered: Marco, same time");
     expect(email.text).toContain("Marco is free at the same time.");
     // No cut-off for these: the deadline is the appointment itself.
@@ -81,7 +81,7 @@ describe("renderEmail", () => {
 
   it("asks for another time when nobody is free", () => {
     const email = renderEmail({ ...details, kind: "barber_unavailable" });
-    expect(email.subject).toBe("Your barber is away: please pick another time");
+    expect(email.subject).toBe("Your barber is not available: please pick another time");
     expect(email.text).toContain("Open your booking to pick another time, or cancel.");
     expect(email.text).not.toContain("Offered:");
   });

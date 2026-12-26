@@ -77,12 +77,12 @@ function wording(details: EmailDetails): {
       const { proposedName } = details;
       return {
         subject: proposedName
-          ? `Your barber is away: ${proposedName} is free at the same time`
-          : "Your barber is away: please pick another time",
+          ? `Your barber is not available: ${proposedName} is free at the same time`
+          : "Your barber is not available: please pick another time",
         preview: proposedName
           ? "Your booking has not changed yet."
           : "No one else is free at your time.",
-        heading: "Your barber is away",
+        heading: "Your barber is not available",
         intro: proposedName
           ? `${barberName} can't do your appointment. ${proposedName} is free at the same time. Open your booking to accept, choose another barber or time, or cancel.`
           : `${barberName} can't do your appointment, and no other barber is free at that time. Open your booking to pick another time, or cancel.`,
@@ -156,7 +156,7 @@ export function renderEmail(details: EmailDetails): EmailContent {
   const unavailable = kind === "barber_unavailable";
   const rows: [string, string][] = [
     ["Service", `${details.serviceName} · ${Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000)} min`],
-    ["Barber", unavailable ? `${details.barberName} (away)` : details.barberName],
+    ["Barber", unavailable ? `${details.barberName} (not available)` : details.barberName],
     ...(unavailable && details.proposedName
       ? [["Offered", `${details.proposedName}, same time`] as [string, string]]
       : []),

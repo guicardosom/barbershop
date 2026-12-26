@@ -227,7 +227,7 @@ describe("approving time off", () => {
 
     const s = sender();
     await deliverPending(s);
-    const away = s.sent.find((e) => e.subject === "Your barber is away: Ben is free at the same time")!;
+    const away = s.sent.find((e) => e.subject === "Your barber is not available: Ben is free at the same time")!;
     expect(away.text).toContain("Ben is free at the same time.");
     expect(away.text).toContain("/book/manage/");
   });
@@ -294,7 +294,7 @@ describe("approving time off", () => {
     expect(await removeTimeOff({ timeOffId: id }, boss, deps())).toEqual({ ok: true });
     const s = sender();
     await deliverPending(s);
-    expect(s.sent.map((e) => e.subject).join()).not.toContain("Your barber is away");
+    expect(s.sent.map((e) => e.subject).join()).not.toContain("Your barber is not available");
     expect(await getManagedBooking(app.db, booking.manageToken, NOW)).toMatchObject({ barberUnavailable: false });
   });
 });
@@ -386,7 +386,7 @@ describe("the customer of a barber who is away", () => {
     await book(AT_10, ben);
     const s = sender();
     await deliverPending(s);
-    const away = s.sent.find((e) => e.subject.startsWith("Your barber is away"))!;
+    const away = s.sent.find((e) => e.subject.startsWith("Your barber is not available"))!;
     expect(away.subject).toContain("Cam is free");
     expect((await emailRows()).find((e) => e.kind === "barber_unavailable")?.proposedBarberId).toBe(cam);
   });
