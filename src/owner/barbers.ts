@@ -4,7 +4,7 @@
 // A change that would leave booked visits without a barber is shown first and
 // saved only as shown; those customers are then offered another barber (D-99).
 // Each write locks the barber's row first (D-32), then the appointments.
-import { and, asc, desc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, not, notInArray, sql } from "drizzle-orm";
 import { deleteBarberAccount, type DeleteResult } from "../auth/accounts";
 import {
   notify,
@@ -16,7 +16,7 @@ import {
 import { lockBarberRow, needsNewBarber, type Db, type Tx } from "../booking/queries";
 import type { StaffActor, StaffDeps } from "../booking/time-off";
 import { retryDeadlock, safeError } from "../booking/transaction";
-import { barberServices, barbers, services, workingHours } from "../db/schema";
+import { appointments, barberServices, barbers, services, workingHours } from "../db/schema";
 import {
   barberActiveInput,
   barberHoursInput,
@@ -122,6 +122,16 @@ export async function renameBarber(
     await tx.update(barbers).set({ name }).where(eq(barbers.id, barberId));
     return { ok: true, id: barberId };
   });
+}
+
+/** Any booked visit that has not ended, walk-ins included. */
+export async function hasVisitsAhead(db: Db, barberId: string, now: Date): Promise<boolean> {
+  const rows = await db
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(and(eq(appointments.barberId, barberId), eq(appointments.status, "booked"), gt(appointments.endsAt, now)))
+    .limit(1);
+  return rows.length > 0;
 }
 
 /**

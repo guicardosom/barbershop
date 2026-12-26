@@ -66,7 +66,9 @@ export const holdsTime = notInArray(appointments.status, ["cancelled", "no_show"
 // expression, and "barber_id" = "barber_id" is true for every row.
 const zone = sql.raw(`'${SHOP_ZONE}'`);
 const localStart = sql`("appointments"."starts_at" AT TIME ZONE ${zone})`;
-const localEnd = sql`("appointments"."ends_at" AT TIME ZONE ${zone})`;
+// Start plus length: converting the end by itself can put it before the start on
+// the night the clocks go back, which tsrange refuses.
+const localEnd = sql`(${localStart} + ("appointments"."ends_at" - "appointments"."starts_at"))`;
 
 /**
  * Whether the appointment no longer fits its barber: approved time off overlaps

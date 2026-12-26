@@ -12,6 +12,7 @@ import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
 import { ChangeSaved, ConfirmChange } from "../../change-screens";
 import {
   WEEKDAYS,
+  crowdedDays,
   dayText,
   readDay,
   shopPeriods,
@@ -75,7 +76,7 @@ export function HoursForm({ barberId, name, hours }: { barberId: string; name: s
         Weekly hours for {name}
       </Title>
       <div ref={alertBox} tabIndex={-1} className="flex flex-col gap-3 outline-none empty:hidden">
-        {change.failed ? <SaveFailed what="save the hours" lost={change.failed.lost} /> : null}
+        {change.failed ? <SaveFailed /> : null}
         {wrong > 0 ? (
           <Alert tone="danger" role="alert" title={`Fix ${wrong} ${wrong === 1 ? "day" : "days"}`}>
             Some times need a change before you can save.
@@ -86,6 +87,12 @@ export function HoursForm({ barberId, name, hours }: { barberId: string; name: s
         Type times like 9:00 am. Leave a day blank for a day off. Up to two periods a day, inside the shop&apos;s
         hours.
       </Note>
+      {crowdedDays(hours).length > 0 ? (
+        <Alert tone="warning" title="Not every period is shown">
+          {name} has more than two periods on {crowdedDays(hours).map((day) => WEEKDAYS[day - 1]).join(", ")}. Saving keeps only
+          the ones shown here.
+        </Alert>
+      ) : null}
       <form method="post" noValidate onSubmit={submit}>
         <fieldset disabled={change.sending} className="flex min-w-0 flex-col gap-4">
           {WEEKDAYS.map((day, i) => (

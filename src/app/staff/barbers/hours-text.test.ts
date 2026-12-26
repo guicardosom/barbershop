@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayText, readDay, type DayText } from "./hours-text";
+import { dayText, readDay, type DayText, crowdedDays } from "./hours-text";
 
 const TUESDAY = 2;
 const read = (...typed: DayText) => readDay(TUESDAY, typed);
@@ -48,5 +48,12 @@ describe("the weekly hours form", () => {
     expect(dayText([{ weekday: 2, start: "13:00", end: "17:00" }])).toEqual(["", "", "1:00 pm", "5:00 pm"]);
     expect(dayText([{ weekday: 2, start: "09:00", end: "12:00" }])).toEqual(["9:00 am", "12:00 pm", "", ""]);
     expect(dayText([])).toEqual(["", "", "", ""]);
+  });
+});
+
+describe("crowdedDays", () => {
+  it("names the days with more periods than the form can show", () => {
+    const rows = [2, 2, 2, 3, 3].map((weekday) => ({ weekday }));
+    expect(crowdedDays(rows)).toEqual([2]);
   });
 });

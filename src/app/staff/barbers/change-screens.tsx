@@ -31,7 +31,7 @@ export function ConfirmChange({
   affected: Affected[];
   /** Set when the list differs from the one shown before. */
   changed: object | null;
-  failed: { lost: boolean } | null;
+  failed: object | null;
   ready: boolean;
   sending: boolean;
   onSave: () => void;
@@ -50,7 +50,7 @@ export function ConfirmChange({
         {title}
       </Title>
       <div ref={alertBox} tabIndex={-1} className="flex flex-col gap-3 outline-none empty:hidden">
-        {failed ? <SaveFailed what="save the change" lost={failed.lost} /> : null}
+        {failed ? <SaveFailed /> : null}
         {changed ? (
           <Alert tone="warning" role="alert" title="The list changed">
             Bookings were added or moved since you opened this page. Nothing was saved. Please review the list

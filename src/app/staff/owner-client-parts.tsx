@@ -7,19 +7,18 @@ import { useReady } from "./client-parts";
 import { Screen } from "./staff-parts";
 
 /**
- * Runs one action at a time. A thrown call reads as `{ ok: false, reason: "lost" }`:
- * the answer never came, so the change may have been saved.
+ * Runs one action at a time. A thrown call reads as `{ ok: false, reason: "error" }`.
  */
 export function useSend() {
   const ready = useReady();
   const [sending, setSending] = useState(false);
   async function send<T>(action: () => Promise<T>) {
     setSending(true);
-    let answer: T | { ok: false; reason: "lost" };
+    let answer: T | { ok: false; reason: "error" };
     try {
       answer = await action();
     } catch {
-      answer = { ok: false, reason: "lost" };
+      answer = { ok: false, reason: "error" };
     }
     setSending(false);
     return answer;

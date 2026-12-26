@@ -15,14 +15,10 @@ export function Note({ children }: { children: ReactNode }) {
   );
 }
 
-export function SaveFailed({ what, lost }: { what: string; lost?: boolean }) {
+export function SaveFailed() {
   return (
     <Alert tone="danger" role="alert" title="Something went wrong">
-      {lost ? (
-        <>We couldn&apos;t tell whether that was saved. Check the current details before trying again.</>
-      ) : (
-        <>We couldn&apos;t {what}. Nothing was changed. Please try again.</>
-      )}
+      We couldn&apos;t confirm the change. Check the current details before trying again.
     </Alert>
   );
 }

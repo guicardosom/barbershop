@@ -16,7 +16,7 @@ const bookings = (count: number) => (count === 1 ? "1 upcoming booking" : `${cou
 /** Deactivates an active service, or brings back an inactive one. */
 export function StatusForm({ service }: { service: Service }) {
   const { ready, sending, send } = useSend();
-  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
+  const [failed, setFailed] = useState<object | null>(null);
   const [done, setDone] = useState(false);
   const alertBox = useFocusOn<HTMLDivElement>(failed);
   const { id, name, active, upcoming } = service;
@@ -25,7 +25,7 @@ export function StatusForm({ service }: { service: Service }) {
     setFailed(null);
     const result = await send(() => setServiceActiveAction({ serviceId: id, active: !active }));
     if (result.ok) setDone(true);
-    else setFailed({ lost: result.reason === "lost" });
+    else setFailed({});
   }
 
   if (done) {
@@ -55,7 +55,7 @@ export function StatusForm({ service }: { service: Service }) {
         {active ? "Deactivate" : "Reactivate"} {name}?
       </Title>
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {failed ? <SaveFailed what={`${active ? "deactivate" : "reactivate"} the service`} lost={failed.lost} /> : null}
+        {failed ? <SaveFailed /> : null}
       </div>
       {!active ? (
         <Note>Barbers who did this service before still do it.</Note>

@@ -26,7 +26,7 @@ import type { OutgoingEmail } from "../email/resend";
 import {
   createBarber,
   deleteBarberLogin,
-  getBarber,
+  getBarber, hasVisitsAhead,
   listBarbers,
   renameBarber,
   setBarberActive,
@@ -188,6 +188,27 @@ describe("a change that leaves a booking without its barber", () => {
     const email = (await send()).find((e) => e.subject.startsWith("Your barber"))!;
     expect(email.subject).toBe("Your barber is not available");
     expect(email.text).not.toContain("Ben");
+  });
+
+  it("reads an appointment that the clocks going back ends before it starts, by local time", async () => {
+    const booking = await book();
+    // 1:45 to 1:15 in Toronto, the night the clocks go back.
+    await pool.query("UPDATE appointments SET starts_at = $1, ends_at = $2 WHERE id = $3", [
+      "2027-11-07T05:45:00Z",
+      "2027-11-07T06:15:00Z",
+      booking.appointmentId,
+    ]);
+    expect(await needsBarber(booking.manageToken)).toBe(true);
+  });
+
+  it("counts a walk-in as a visit still ahead, though nobody can be emailed", async () => {
+    expect(await hasVisitsAhead(app.db, ana, NOW)).toBe(false);
+    const booking = await book();
+    await pool.query(
+      "UPDATE appointments SET source = 'walk_in', customer_id = NULL, manage_token_hash = NULL WHERE id = $1",
+      [booking.appointmentId],
+    );
+    expect(await hasVisitsAhead(app.db, ana, NOW)).toBe(true);
   });
 
   it("saves nothing when the list has grown since it was shown", async () => {

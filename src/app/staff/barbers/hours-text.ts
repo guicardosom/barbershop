@@ -25,6 +25,12 @@ export function shopPeriods(weekday: number) {
   );
 }
 
+/** Days with more periods than the form's two, so that saving would drop some. */
+export function crowdedDays(hours: readonly { weekday: number }[]): number[] {
+  const days = [1, 2, 3, 4, 5, 6, 7];
+  return days.filter((day) => hours.filter((row) => row.weekday === day).length > 2);
+}
+
 /** One day's saved periods in the form's four boxes. */
 export function dayText(periods: Period[]): DayText {
   // A single period goes in the half of the day it starts in.

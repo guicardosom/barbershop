@@ -28,7 +28,7 @@ export function CustomerScreens() {
   const [invalid, setInvalid] = useState<{ email?: string }>({});
   const setEmailError = (email?: string) => setInvalid({ email });
   const form = useFocusInvalid(invalid);
-  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
+  const [failed, setFailed] = useState<object | null>(null);
   // Moves focus to each new screen's message or heading.
   const top = useFocusOn<HTMLDivElement>(failed ?? (view.at === "search" && !view.noMatch ? null : view));
 
@@ -37,7 +37,7 @@ export function CustomerScreens() {
     const result = await send(() => findCustomerAction({ email }));
     if (!result.ok) {
       if (result.reason === "invalid_input") setEmailError("Enter an email like name@example.com.");
-      else setFailed({ lost: false });
+      else setFailed({});
       return;
     }
     setView(
@@ -62,7 +62,7 @@ export function CustomerScreens() {
     if (result.reason === "confirm") return setView({ at: "confirm", changed: true, email, match: result.match });
     // A visit was booked meanwhile, or the records are gone: look again.
     if (result.reason === "upcoming" || result.reason === "not_found") return search(email);
-    setFailed({ lost: result.reason === "lost" });
+    setFailed({});
   }
 
   if (view.at === "done") {
@@ -102,7 +102,9 @@ export function CustomerScreens() {
         </Title>
         <div ref={top} tabIndex={-1} className="outline-none empty:hidden">
           {failed ? (
-            <SaveFailed what="search" />
+            <Alert tone="danger" role="alert" title="Something went wrong">
+              We couldn&apos;t search. Please try again.
+            </Alert>
           ) : view.noMatch ? (
             <Alert tone="info" title="No customer found">
               <span className="break-words">No bookings use {view.email}.</span> Check the spelling and try
@@ -154,7 +156,7 @@ export function CustomerScreens() {
         <Title eyebrow="Owner">Erase these details?</Title>
         <Facts rows={facts} />
         <div ref={top} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-          {failed ? <SaveFailed what="erase the details" lost={failed.lost} /> : null}
+          {failed ? <SaveFailed /> : null}
           {view.changed ? (
             <Alert tone="warning" role="alert" title="The records changed">
               This customer&apos;s records changed since you looked. Nothing was erased. Please review again.

@@ -18,7 +18,7 @@ export function NameForm({ barber }: { barber?: { id: string; name: string } }) 
   const [invalid, setInvalid] = useState<{ error?: string }>({});
   const { error } = invalid;
   const setError = (message?: string) => setInvalid({ error: message });
-  const [failed, setFailed] = useState<{ lost: boolean } | null>(null);
+  const [failed, setFailed] = useState<object | null>(null);
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const alertBox = useFocusOn<HTMLDivElement>(failed);
   const form = useFocusInvalid(invalid);
@@ -36,7 +36,7 @@ export function NameForm({ barber }: { barber?: { id: string; name: string } }) 
     );
     if (result.ok) setSaved({ id: result.id, name });
     else if (result.reason === "duplicate_name") setError("That name is already used. Pick another.");
-    else setFailed({ lost: result.reason === "lost" });
+    else setFailed({});
   }
 
   if (saved && barber) {
@@ -85,7 +85,7 @@ export function NameForm({ barber }: { barber?: { id: string; name: string } }) 
         <Note>The name on their login does not change.</Note>
       ) : null}
       <div ref={alertBox} tabIndex={-1} className="outline-none empty:hidden">
-        {failed ? <SaveFailed what={barber ? "save the name" : "add the barber"} lost={failed.lost} /> : null}
+        {failed ? <SaveFailed /> : null}
       </div>
       <form ref={form} method="post" noValidate onSubmit={submit}>
         <fieldset disabled={sending} className="flex min-w-0 flex-col gap-5">
