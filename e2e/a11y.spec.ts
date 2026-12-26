@@ -2,6 +2,7 @@
 // states. Axe finds only part of the problems: keyboard use and screen reader
 // wording are checked by hand (docs/testing.md).
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync, statSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import {
   BARBER_IDS,
@@ -142,9 +143,12 @@ test("the first Tab reaches the skip link, which leads past the header", async (
   await expect(page.getByRole("link", { name: "Book an appointment" })).toBeFocused();
 });
 
-test("a page that fails shows the error page", async ({ page }) => {
+test("a page that fails shows the error page, and logs no query", async ({ page }) => {
   const rename = (from: string, to: string) =>
     withOwner((client) => client.query(`ALTER TABLE ${from} RENAME TO ${to}`));
+  const log = ".e2e/server-errors.log";
+  const logged = () => readFileSync(log).subarray(from).toString();
+  const from = statSync(log, { throwIfNoEntry: false })?.size ?? 0;
   await rename("services", "services_hidden");
   try {
     await page.goto("/book");
@@ -154,6 +158,9 @@ test("a page that fails shows the error page", async ({ page }) => {
   } finally {
     await rename("services_hidden", "services");
   }
+  // Next.js logs this failure itself (D-105). The missing table is Postgres 42P01.
+  await expect.poll(logged).toContain("Database query failed (Postgres 42P01)");
+  expect(logged()).not.toMatch(/Failed query|params:|duration_minutes/);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(heading(page)).toHaveText("Choose a service");
 });

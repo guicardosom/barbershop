@@ -81,7 +81,7 @@ export default defineConfig({
       APP_URL: E2E_BASE_URL,
       // Answers Cloudflare's siteverify and Resend locally.
       NODE_OPTIONS:
-        `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/siteverify-stub.cjs --require ./e2e/support/resend-stub.cjs`.trim(),
+        `${process.env.NODE_OPTIONS ?? ""} --require ./e2e/support/siteverify-stub.cjs --require ./e2e/support/resend-stub.cjs --require ./e2e/support/stderr-record.cjs`.trim(),
     },
   },
 });

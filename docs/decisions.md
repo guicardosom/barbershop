@@ -119,6 +119,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-101 | Details are deleted only when no visit is left to come | 8 | Replaced by D-103 |
 | D-103 | Customers' details are erased 30 days after the visit | 8 | Active |
 | D-104 | No page can be framed | 9 | Active |
+| D-105 | Failed queries are stripped from the server log | 9 | Active |
 
 **Booking screens**
 
@@ -581,6 +582,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** every page sends `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`, and no `X-Powered-By`.
 - **Why:** another site cannot lay the staff buttons, or a customer's cancel button, under its own.
 - **Tradeoff:** the shop cannot embed the booking form in another website. There is no full content security policy: scripts and styles are not restricted.
+- **Step:** 9 · **Status:** Active
+
+### D-105 Failed queries are stripped from the server log
+- **Decision:** `src/instrumentation.ts` wraps `console.error` when the server starts. A database query error, also one wrapped in another error, is logged as "Database query failed", its Postgres code and Next's error id.
+- **Why:** Next.js logs a page that fails to load by itself, past `log-error.ts` (D-49). Drizzle's error holds the query and its values.
+- **Tradeoff:** no query or stack trace for database failures in the logs. It covers database errors only, and relies on Next.js logging through `console.error`; an end-to-end test reads the server's output to catch a change.
 - **Step:** 9 · **Status:** Active
 
 ## Booking screens

@@ -181,6 +181,7 @@ A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then, holdin
 - `client-address.ts`: the client address as a keyed hash (D-46).
 - `turnstile.ts`: the server-side Cloudflare check (D-47).
 - `log-error.ts`: logs the error type and Postgres code only.
+- `safe-console.ts`: takes failed queries out of `console.error`; `src/instrumentation.ts` turns it on at server start (D-105).
 - `shop.ts`: name, phone, address and opening hours. The seed reads the hours too (D-77).
 - `shop-hours.ts`: the hours list and the open or closed status, in Toronto time.
 
@@ -224,6 +225,6 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 
 ## Known gaps and release steps
 
-A page that fails while loading is logged by Next.js itself, not by `log-error.ts`, and that line holds the failed query with its values (ids, token hashes, a session token). Server actions and route handlers log only the error type and code (D-49).
+What keeps database values out of the log (D-105) covers database errors only. Another kind of error that Next.js logs keeps its message.
 
 What the tests do not cover is in `docs/testing.md`, "What is not covered". The release checklist is in `.github/pull_request_template.md`, and its setup steps are in `docs/deploy.md`.
