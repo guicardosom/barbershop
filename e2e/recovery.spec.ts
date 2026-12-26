@@ -76,7 +76,7 @@ test("a time that is no longer offered sends the customer back to the times", as
     await expect(page.getByText("Your details are saved.")).toBeVisible();
     await expect(page.locator(`input[name=time][value="${time.startsAt}"]`)).toHaveCount(0);
   } finally {
-    restoreSeed();
+    await restoreSeed();
   }
   expect(await countAppointments()).toBe(0);
 });

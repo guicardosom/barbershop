@@ -92,8 +92,14 @@ export async function removeWorkingHours(barberId: string) {
   await withOwner((client) => client.query("DELETE FROM working_hours WHERE barber_id = $1", [barberId]));
 }
 
-/** The seed puts back every row it owns (it is safe to run again). */
-export function restoreSeed() {
+/**
+ * Puts the seeded shop back after a test changed it. The seed only adds what is
+ * missing (D-102), so the shop's rows are emptied first, with any bookings.
+ */
+export async function restoreSeed() {
+  await withOwner((client) =>
+    client.query("TRUNCATE barbers, services, barber_services, working_hours CASCADE"),
+  );
   execFileSync(process.execPath, ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "src/db/seed.ts"], {
     env: { ...process.env, DATABASE_URL: e2eUrls().app },
     stdio: "pipe",
