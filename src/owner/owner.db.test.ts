@@ -211,6 +211,16 @@ describe("a change that leaves a booking without its barber", () => {
     expect(await hasVisitsAhead(app.db, ana, NOW)).toBe(true);
   });
 
+  it("keeps the hours when a day has more periods than the form can show", async () => {
+    await pool.query("DELETE FROM working_hours WHERE barber_id = $1", [ana]);
+    for (const [from, to] of [["09:00", "10:00"], ["10:30", "12:00"], ["13:00", "17:00"]]) {
+      await owner.insert(workingHours).values({ barberId: ana, weekday: 2, startTime: from, endTime: to });
+    }
+    const result = await setBarberHours({ barberId: ana, hours: morningOnly, seen: [] }, boss, deps());
+    expect(result).toEqual({ ok: false, reason: "invalid_input" });
+    expect((await getBarber(app.db, ana))!.hours).toHaveLength(3);
+  });
+
   it("saves nothing when the list has grown since it was shown", async () => {
     const first = await book(AT_15);
     await book(AT_10);

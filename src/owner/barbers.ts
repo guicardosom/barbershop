@@ -17,6 +17,7 @@ import { lockBarberRow, needsNewBarber, type Db, type Tx } from "../booking/quer
 import type { StaffActor, StaffDeps } from "../booking/time-off";
 import { retryDeadlock, safeError } from "../booking/transaction";
 import { appointments, barberServices, barbers, services, workingHours } from "../db/schema";
+import { crowdedDays } from "./crowded-days";
 import {
   barberActiveInput,
   barberHoursInput,
@@ -261,6 +262,13 @@ export async function setBarberHours(
   if (!parsed.success) return { ok: false, reason: "invalid_input" };
   if (staff.role !== "owner") return { ok: false, reason: "forbidden" };
   const { barberId, hours, seen } = parsed.data;
+  // The form shows two periods a day, so it would delete a third unseen. No
+  // save creates one any more.
+  const saved = await deps.db
+    .select({ weekday: workingHours.weekday })
+    .from(workingHours)
+    .where(eq(workingHours.barberId, barberId));
+  if (crowdedDays(saved).length > 0) return { ok: false, reason: "invalid_input" };
 
   return changeBarber("Saving the hours", deps, barberId, seen, async (tx) => {
     await tx.delete(workingHours).where(eq(workingHours.barberId, barberId));

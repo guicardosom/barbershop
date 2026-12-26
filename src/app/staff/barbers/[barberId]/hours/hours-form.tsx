@@ -12,7 +12,6 @@ import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
 import { ChangeSaved, ConfirmChange } from "../../change-screens";
 import {
   WEEKDAYS,
-  crowdedDays,
   dayText,
   readDay,
   shopPeriods,
@@ -20,6 +19,7 @@ import {
   type DayText,
   type Period,
 } from "../../hours-text";
+import { crowdedDays } from "../../../../../owner/crowded-days";
 import { useBarberChange } from "../../use-barber-change";
 
 const BOXES = ["Morning start", "Morning end", "Afternoon start", "Afternoon end"];
@@ -89,8 +89,8 @@ export function HoursForm({ barberId, name, hours }: { barberId: string; name: s
       </Note>
       {crowdedDays(hours).length > 0 ? (
         <Alert tone="warning" title="Not every period is shown">
-          {name} has more than two periods on {crowdedDays(hours).map((day) => WEEKDAYS[day - 1]).join(", ")}. Saving keeps only
-          the ones shown here.
+          {name} has more than two periods on {crowdedDays(hours).map((day) => WEEKDAYS[day - 1]).join(", ")}. These hours can&apos;t be
+          changed here, as saving would delete some.
         </Alert>
       ) : null}
       <form method="post" noValidate onSubmit={submit}>
@@ -112,7 +112,7 @@ export function HoursForm({ barberId, name, hours }: { barberId: string; name: s
             />
           ))}
           <Actions>
-            <Button type="submit" disabled={!change.ready || change.sending}>
+            <Button type="submit" disabled={!change.ready || change.sending || crowdedDays(hours).length > 0}>
               {change.sending ? "Saving hours…" : "Save hours"}
             </Button>
             <a href={back} className={buttonClass("secondary")}>

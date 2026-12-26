@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dayText, readDay, type DayText, crowdedDays } from "./hours-text";
+import { dayText, readDay, type DayText } from "./hours-text";
+import { crowdedDays } from "../../../owner/crowded-days";
 
 const TUESDAY = 2;
 const read = (...typed: DayText) => readDay(TUESDAY, typed);
