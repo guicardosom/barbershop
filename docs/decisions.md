@@ -1,6 +1,6 @@
 # Decisions
 
-Last updated: Dec 25, 2026 (through the step 7 server logic)
+Last updated: Dec 26, 2026 (through the step 8 server logic)
 
 Every decision made for this project, with why it was made and what it costs. `docs/plan.md` says what to build and in what order, `docs/architecture.md` shows how the code is laid out, and this file says why it is that way.
 
@@ -79,9 +79,11 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-43 | A time that was never a slot is "time not offered" | 3 | Active |
 | D-83 | A reschedule changes the time and barber only | 5 | Active |
 | D-94 | Time off is requested by the barber and approved by the owner | 7 | Active |
-| D-95 | The shop never cancels; it offers another barber | 7 | Active |
+| D-95 | The shop never cancels; it offers another barber | 7 | Replaced by D-99 |
 | D-96 | No cut-off when the barber will be away | 7 | Active |
 | D-97 | Walk-ins are for today, and can be removed | 7 | Active |
+| D-99 | A booking that no longer fits its barber is offered another | 8 | Active |
+| D-100 | Barber hours stay inside the opening hours | 8 | Active |
 
 **Email**
 
@@ -114,6 +116,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-91 | Staff pages move by full page loads | 6 | Active |
 | D-92 | The login row is locked while a password is used or changed | 6 | Active |
 | D-98 | Staff see a phone number, and an email only when there is none | 7 | Active |
+| D-101 | Details are deleted only when no visit is left to come | 8 | Active |
 
 **Booking screens**
 
@@ -151,6 +154,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-73 | End-to-end tests have no retries | 4 | Active |
 | D-74 | Accessibility: axe on the main screens, plus a manual pass | 4 | Active |
 | D-75 | One branch and one pull request per build step | 1 | Active |
+| D-102 | The seed only adds what is missing | 8 | Active |
 
 **Considered, not chosen**
 
@@ -410,11 +414,11 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** approving time off cancels and moves nothing. Each affected online booking is emailed that the barber is not available, naming a barber who is free at the same time (ranked as in D-40), or asking for another time if nobody is. The customer accepts, picks something else or cancels by their private link. Until then the booking shows as needing a new barber. That state is worked out (booked, not started, overlapped by the barber's approved time off), never stored. The owner can move it to a free barber at the same time, after trying to reach the customer; a booking changed since the screen showed it is not moved. The offered barber is checked again before the email's first try. No reminder goes out meanwhile.
 - **Why:** only the customer gives up a booking.
 - **Tradeoff:** with no answer and nobody free, the booking stays and the customer finds out at the shop. The offered barber is not held. Removing the time off later sends no second email.
-- **Step:** 7 · **Status:** Active
+- **Step:** 7 · **Status:** Replaced by D-99
 
 ### D-96 No cut-off when the barber will be away
 - **Decision:** such a booking can be changed or cancelled online until it starts, not 2 hours before. Keeping the same time also skips the booking window (D-39).
-- **Why:** the shop caused the change, often at short notice.
+- **Why:** the shop caused the change, often at short notice. "Will be away" covers every cause in D-99.
 - **Step:** 7 · **Status:** Active
 
 ### D-97 Walk-ins are for today, and can be removed
@@ -422,6 +426,18 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Why:** the customer is already in the chair, and a mistake must not block the time.
 - **Tradeoff:** phone bookings for a later day are not possible.
 - **Step:** 7 · **Status:** Active
+
+### D-99 A booking that no longer fits its barber is offered another
+- **Decision:** a booked online appointment that has not started needs a new barber when approved time off overlaps it, its barber is inactive or no longer does the service, or it falls outside their working hours. It is worked out (`needsNewBarber` in `src/booking/queries.ts`), never stored. An owner change that causes this shows the affected bookings first and saves only if each was shown, under the barber's row lock (D-32). Each newly affected customer is emailed an offer, as D-95 did for time off: a barber free at the same time (ranked as in D-40), or a request to pick another time. They accept, pick something else or cancel by their private link, and the owner can move the booking. The shop never cancels. Deactivating a service is not a cause: its bookings stand, and can only be cancelled (D-83).
+- **Why:** only the customer gives up a booking, whatever made the barber unable to do it.
+- **Tradeoff:** with no answer and nobody free, the booking stays and the customer finds out at the shop. The offered barber is not held. Undoing the change sends no second email.
+- **Step:** 8 · **Status:** Active
+
+### D-100 Barber hours stay inside the opening hours
+- **Decision:** each period the owner sets must lie inside one period of `OPENING_HOURS` (`src/lib/shop.ts`) for that weekday.
+- **Why:** the home page shows those opening hours (D-77), so it stays truthful.
+- **Tradeoff:** opening earlier or later for one barber needs a code change.
+- **Step:** 8 · **Status:** Active
 
 ## Email
 
@@ -492,8 +508,8 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 3 · **Status:** Active
 
 ### D-51 Deletion on request anonymizes the customer
-- **Decision:** the owner anonymizes the customer's details. Appointment rows stay, because foreign keys restrict deletes.
-- **Step:** 8 · **Status:** Active (not built yet)
+- **Decision:** the owner anonymizes the customer's details: the name becomes "Deleted customer", the email empty and the phone null. Appointment rows stay, because foreign keys restrict deletes. When it is allowed is D-101.
+- **Step:** 8 · **Status:** Active (the screen is not built yet)
 
 ### D-52 The confirmation link is the only key to a booking
 - **Decision:** the page at `/book/confirmed/<token>` finds the booking by the token's hash. It sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, loads no third-party scripts (Turnstile does not load there), and shows the same generic not-found page for an unknown token.
@@ -507,7 +523,7 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Step:** 6 · **Status:** Active
 
 ### D-87 The owner is made by a script; barbers by the owner
-- **Decision:** `pnpm staff:owner` creates the owner with the database owner's connection. The owner creates a barber's login, resets its password or deletes it. Everyone changes their own password. A generated password (16 characters in groups of four, without look-alikes such as 0 and O) is shown once and nothing is emailed. Deleting also sets the barber inactive, so they cannot be booked; the barber row and appointments stay (D-35), and the upcoming ones are listed to be handled by hand. The list can be opened again from Staff accounts while that barber is hidden and has no login. A new login for that barber makes them bookable again.
+- **Decision:** `pnpm staff:owner` creates the owner with the database owner's connection. The owner creates a barber's login, resets its password or deletes it. Everyone changes their own password. A generated password (16 characters in groups of four, without look-alikes such as 0 and O) is shown once and nothing is emailed. Deleting also sets the barber inactive, so they cannot be booked; the barber row and appointments stay (D-35), and the upcoming ones are listed. Customers with online bookings are offered another barber (D-99; the delete screen does not call this yet), and walk-ins are handled by hand. The list can be opened again from Staff accounts while that barber is hidden and has no login. A new login for that barber makes them bookable again.
 - **Why:** there is no email domain (D-82), so no invitation or reset link can be sent. A barber who forgets a password asks the owner, who resets it from Staff accounts. An owner who forgets theirs runs `pnpm staff:owner --reset`.
 - **Tradeoff:** the owner knows a barber's password until the barber changes it, and nothing forces the change. Upcoming appointments of someone who left still get reminders until they are changed.
 - **Step:** 6 · **Status:** Active
@@ -546,6 +562,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** the day view shows the customer's name and phone. The email address is shown only to the owner, on a booking that needs a new barber and has no phone number.
 - **Why:** phone is optional, and that booking still has to be reached.
 - **Step:** 7 · **Status:** Active
+
+### D-101 Details are deleted only when no visit is left to come
+- **Decision:** the owner finds a customer by email, and every customer row with that email (lower case) is anonymized together (D-33, D-51). It is refused while any of them has a booked visit that has not ended. Their unsent emails are skipped. Walk-in names are not covered.
+- **Why:** an upcoming visit needs a way to reach the customer, and staff cannot cancel it for them (D-99).
+- **Tradeoff:** the customer cancels first, or waits until after the visit. Sends already made stay in Resend's logs.
+- **Step:** 8 · **Status:** Active
 
 ## Booking screens
 
@@ -690,6 +712,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** branched from `development`, opened into `development`. Production is `master`, updated only by a pull request from `development`. Merging is the owner's action.
 - **Tradeoff:** more branches to manage, and a step that depends on an unmerged one waits.
 - **Step:** 1 · **Status:** Active
+
+### D-102 The seed only adds what is missing
+- **Decision:** a rerun of `pnpm db:seed` inserts missing services and barbers, and gives services and hours only to barbers it has just made. It never overwrites.
+- **Why:** the owner edits these now (step 8).
+- **Tradeoff:** a changed seed value does not reach an existing database.
+- **Step:** 8 · **Status:** Active
 
 ## Considered, not chosen
 

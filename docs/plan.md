@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 25, 2026
+Last updated: Dec 26, 2026
 
 ## Goal and users
 
@@ -194,11 +194,14 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 
 Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, from a time on the first day to a time on the last.
 
-### Step 8: Owner management
+### Step 8: Owner management (in progress)
 
 1. Create, edit and deactivate services and barbers (F10).
 2. Set which services each barber offers, and their working hours.
 3. Anonymize a customer's details on request.
+4. A change that leaves a booking without its barber offers the customer another (D-99).
+
+The rules and their tests are built (`src/owner/`). The screens wait for designs 17 to 19.
 
 ### Step 9: Final polish
 
