@@ -23,8 +23,8 @@ describe("barberHoursInput", () => {
   });
 
   it("refuses a third period on a day, which the form could not show", () => {
-    const result = hours([2, "09:00", "10:00"], [2, "10:30", "12:00"], [2, "13:00", "18:00"]);
-    expect(result.success).toBe(false);
+    const accepted = hours([2, "09:00", "10:00"], [2, "10:30", "12:00"], [2, "13:00", "18:00"]);
+    expect(accepted).toBe(false);
   });
 
   it("refuses periods that overlap, not ones that touch", () => {
