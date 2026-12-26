@@ -124,18 +124,21 @@ Why: D-94 to D-98. Each takes the signed-in staff member and checks their role a
 
 ## Owner management (`src/owner/`)
 
-Why: D-99 to D-101. The screens that call this are in `src/app/staff/` (see Web). Each function takes the signed-in staff member and refuses anyone but the owner.
+Why: D-99 and D-100. The screens that call this are in `src/app/staff/` (see Web). Each function takes the signed-in staff member and refuses anyone but the owner.
 
 | File | Role |
 |------|------|
 | `input.ts` | Zod schemas, including the opening hours limit |
 | `services.ts` | List, create, edit, deactivate |
 | `barbers.ts` | Create, rename, deactivate, services, weekly hours, delete login |
-| `customers.ts` | Find by email and anonymize |
 | `delete-preview.ts` | What deleting a barber's login would do, without doing it |
 | `write.ts` | The shared transaction wrapper and name lock |
 
 A barber change, in one transaction: lock the barber's row, lock their upcoming appointments, note which already need a new barber, apply the change, and look again. If a newly affected booking was not on the screen, everything is rolled back and the list is returned. Otherwise each gets a `barber_unavailable` email. Deleting a login does the same through a hook in `deleteBarberAccount`. The deactivate and delete screens show the list before anything is tried (`previewRemoval`); the services and hours screens get it from the first, refused, save.
+
+## Old details (`src/booking/retention.ts`)
+
+Why: D-103. `eraseOldDetails` runs first in the daily job (`/api/cron/emails`), apart from the emails, so a failure in one does not stop the other.
 
 ## Email (`src/email/`)
 
@@ -187,14 +190,14 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 - **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached. A manage token in the `x-manage-token` header lets that booking's own time count as free, for rescheduling.
-- **`/api/cron/emails`**: the daily job. Refuses without the scheduler's secret, and answers with counts only.
+- **`/api/cron/emails`**: the daily job (emails and erasing old details). Refuses without the scheduler's secret, and answers with counts only.
 - **`submitBooking`** (`actions.ts`): the booking's server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
 - **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
 - **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
 - **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
 - **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset`, `delete` and `upcoming` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
 - **The schedule screens** (designs 14 to 16): `staff/day/` (`?date=&barber=`), with `walk-in/`, `remove/` and, for the owner, `move/`; `staff/time-off/` for a barber's own time off, with `new/`, and for the owner `requests/`, `add/` and `[timeOffId]/`, which the owner's email links to. `staff/schedule-actions.ts` holds their server actions; the functions they call check the role and whose schedule it is. Times and dates are typed as text and read by `booking/form-text.ts`.
-- **The owner screens** (designs 17 to 19): `staff/services/` with `new/` and `[serviceId]/edit` and `status`; `staff/barbers/` with `new/` and `[barberId]/`, `rename`, `status`, `services` and `hours`; `staff/customers/`, which keeps the search and the erasing on one address so no email is ever in a URL. `staff/owner-actions.ts` holds their server actions, and `staff/staff-deps.ts` is shared with the schedule actions. The hours boxes are read and checked in `barbers/hours-text.ts`.
+- **The owner screens** (designs 17 and 18): `staff/services/` with `new/` and `[serviceId]/edit` and `status`; `staff/barbers/` with `new/` and `[barberId]/`, `rename`, `status`, `services` and `hours`. `staff/owner-actions.ts` holds their server actions, and `staff/staff-deps.ts` is shared with the schedule actions. The hours boxes are read and checked in `barbers/hours-text.ts`.
 - **Manage page, barber away** (design `07-manage-barber-unavailable-*`): when the booked barber has approved time off, `manage-flow.tsx` shows the offered barber. Accepting is an ordinary reschedule at the same time.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 

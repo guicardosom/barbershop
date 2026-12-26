@@ -106,7 +106,7 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-48 | The app connects as a limited database role | 2 | Active |
 | D-49 | Error logging holds no personal data | 4 | Active |
 | D-50 | Database errors leave `createBooking` with only the Postgres code | 3 | Active |
-| D-51 | Deletion on request anonymizes the customer | 8 | Active |
+| D-51 | Deletion on request anonymizes the customer | 8 | Replaced by D-103 |
 | D-52 | The confirmation link is the only key to a booking | 4 | Active |
 | D-86 | Staff login has no public auth endpoints | 6 | Active |
 | D-87 | The owner is made by a script; barbers by the owner | 6 | Active |
@@ -116,7 +116,8 @@ Every decision made for this project, with why it was made and what it costs. `d
 | D-91 | Staff pages move by full page loads | 6 | Active |
 | D-92 | The login row is locked while a password is used or changed | 6 | Active |
 | D-98 | Staff see a phone number, and an email only when there is none | 7 | Active |
-| D-101 | Details are deleted only when no visit is left to come | 8 | Active |
+| D-101 | Details are deleted only when no visit is left to come | 8 | Replaced by D-103 |
+| D-103 | Customers' details are erased 30 days after the visit | 8 | Active |
 
 **Booking screens**
 
@@ -509,7 +510,7 @@ The choices favour a small demo that one person can build and run for free, whil
 
 ### D-51 Deletion on request anonymizes the customer
 - **Decision:** the owner anonymizes the customer's details: the name becomes "Deleted customer", the email empty and the phone null. Appointment rows stay, because foreign keys restrict deletes. When it is allowed is D-101.
-- **Step:** 8 · **Status:** Active
+- **Step:** 8 · **Status:** Replaced by D-103
 
 ### D-52 The confirmation link is the only key to a booking
 - **Decision:** the page at `/book/confirmed/<token>` finds the booking by the token's hash. It sends `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, loads no third-party scripts (Turnstile does not load there), and shows the same generic not-found page for an unknown token.
@@ -567,6 +568,12 @@ The choices favour a small demo that one person can build and run for free, whil
 - **Decision:** the owner finds a customer by email, and every customer row with that email (lower case) is anonymized together (D-33, D-51). It is refused while any of them has a booked visit that has not ended. Their unsent emails are skipped. Walk-in names are not covered.
 - **Why:** an upcoming visit needs a way to reach the customer, and staff cannot cancel it for them (D-99).
 - **Tradeoff:** the customer cancels first, or waits until after the visit. Sends already made stay in Resend's logs, and an email being sent at that moment still arrives. A booking made with the same email during the erasure counts as a new one.
+- **Step:** 8 · **Status:** Replaced by D-103
+
+### D-103 Customers' details are erased 30 days after the visit
+- **Decision:** the daily job (D-20) erases the details of every appointment that ended more than 30 days ago (`RETENTION_DAYS`), whatever its status. An online booking's name becomes "Deleted customer", the email empty and the phone null. A walk-in's name is removed. The visit stays. The booking form says so. There is no screen for erasing on request.
+- **Why:** less personal data is kept, and nobody has to ask. Each booking has its own customer row (D-33), so nothing is lost for a later booking.
+- **Tradeoff:** a customer who asks sooner cannot be erased in the app before the 30 days are up, and an older visit cannot be traced to a person. The job runs only in production, so elsewhere it has to be called by hand. Resend's logs and Neon's restore history keep copies for a while.
 - **Step:** 8 · **Status:** Active
 
 ## Booking screens

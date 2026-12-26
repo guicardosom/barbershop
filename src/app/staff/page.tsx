@@ -80,9 +80,6 @@ async function StaffHome() {
             <a href="/staff/barbers" className={buttonClass("secondary")}>
               Barbers
             </a>
-            <a href="/staff/customers" className={buttonClass("secondary")}>
-              Customers
-            </a>
             <a href="/staff/accounts" className={buttonClass("secondary")}>
               Staff accounts
             </a>

@@ -9,5 +9,5 @@ test("the daily email job runs only for the scheduler", async ({ request }) => {
     headers: { Authorization: `Bearer ${E2E_CRON_SECRET}` },
   });
   expect(allowed.status()).toBe(200);
-  expect(await allowed.json()).toMatchObject({ reminders: expect.any(Number), emails: {} });
+  expect(await allowed.json()).toMatchObject({ reminders: expect.any(Number), emails: {}, erased: {} });
 });

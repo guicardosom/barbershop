@@ -62,8 +62,3 @@ export const barberHoursInput = z.object({
     .refine((rows) => rows.every((a) => rows.filter((b) => b.weekday === a.weekday).length <= 2), "At most two periods a day."),
   seen,
 });
-
-export const customerSearchInput = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("Enter an email address.")),
-});
-export const anonymizeInput = customerSearchInput.extend({ seen });
