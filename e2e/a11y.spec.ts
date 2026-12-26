@@ -8,6 +8,7 @@ import {
   bookElsewhere,
   deactivateBarber,
   useUpBookingLimit,
+  withOwner,
 } from "./support/db";
 import {
   alertWithText,
@@ -26,6 +27,7 @@ import {
 import { expect, test } from "./support/test";
 
 async function expectNoViolations(page: Page) {
+  await noHorizontalScroll(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .exclude("nextjs-portal")
@@ -127,4 +129,31 @@ test("bot check failure", async ({ page }) => {
   await page.getByRole("button", { name: "Try the bot check again" }).click();
   await expect(page.getByText("Please complete the bot check below.")).toBeVisible();
   await expectNoViolations(page);
+});
+
+test("the first Tab reaches the skip link, which leads past the header", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Book an appointment" })).toBeFocused();
+});
+
+test("a page that fails shows the error page", async ({ page }) => {
+  const rename = (from: string, to: string) =>
+    withOwner((client) => client.query(`ALTER TABLE ${from} RENAME TO ${to}`));
+  await rename("services", "services_hidden");
+  try {
+    await page.goto("/book");
+    await expect(heading(page)).toHaveText("Something went wrong");
+    await expect(heading(page)).toBeFocused();
+    await expectNoViolations(page);
+  } finally {
+    await rename("services_hidden", "services");
+  }
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(heading(page)).toHaveText("Choose a service");
 });

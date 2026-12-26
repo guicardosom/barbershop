@@ -185,6 +185,11 @@ export function StepTime(props: Props) {
         </p>
       </div>
 
+      {/* Always on the page, so a screen reader hears the times arrive. */}
+      <p role="status" className="sr-only">
+        {slots === null ? "" : slots.length === 1 ? "1 time available" : `${slots.length} times available`}
+      </p>
+
       {current === null ? (
         <div role="status">
           <p className="font-semibold">Loading times…</p>
