@@ -143,11 +143,22 @@ export type DeleteResult =
   | { status: "deleted"; upcoming: UpcomingAppointment[] }
   | { status: "not_found" };
 
+/** Runs inside the deletion, around the step that hides the barber. */
+export type AroundHide = (tx: Tx, barberId: string, hide: () => Promise<void>) => Promise<void>;
+
 /**
  * Removes a barber's login and hides them from online booking. The barber row
  * and its appointments stay (D-35). Returns what is still booked with them.
+ * The app calls it through deleteBarberLogin (src/owner/barbers.ts), which
+ * offers those customers another barber. That code is passed in rather than
+ * imported, so `pnpm staff:owner` does not have to load it.
  */
-export async function deleteBarberAccount(db: Db, userId: string, now: Date): Promise<DeleteResult> {
+export async function deleteBarberAccount(
+  db: Db,
+  userId: string,
+  now: Date,
+  aroundHide?: AroundHide,
+): Promise<DeleteResult> {
   return withoutDetails("Deleting the account", () =>
     db.transaction(async (tx): Promise<DeleteResult> => {
       const [found] = await tx
@@ -160,13 +171,22 @@ export async function deleteBarberAccount(db: Db, userId: string, now: Date): Pr
       // for a sign-in in progress instead of deadlocking with it.
       await tx.select({ id: account.id }).from(account).where(eq(account.userId, userId)).for("update");
 
-      // The update locks the barber row, which booking locks too (D-32): a
-      // booking at the same moment is either in the list below or refused.
+      // Booking locks the barber row too (D-32): a booking at the same moment
+      // is either in the list below or refused.
       const [barber] = await tx
-        .update(barbers)
-        .set({ active: false, userId: null, updatedAt: new Date() })
+        .select({ id: barbers.id })
+        .from(barbers)
         .where(eq(barbers.userId, userId))
-        .returning({ id: barbers.id });
+        .for("update");
+      if (barber) {
+        const hide = async () => {
+          await tx
+            .update(barbers)
+            .set({ active: false, userId: null, updatedAt: new Date() })
+            .where(eq(barbers.id, barber.id));
+        };
+        await (aroundHide ? aroundHide(tx, barber.id, hide) : hide());
+      }
 
       const upcoming = barber ? await upcomingAppointments(tx, barber.id, now) : [];
 
