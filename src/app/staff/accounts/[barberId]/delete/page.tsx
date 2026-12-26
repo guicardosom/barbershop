@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { previewDelete } from "@/owner/delete-preview";
-import { Loading } from "../../../staff-parts";
+import { Loading } from "../../../_components/staff-parts";
 import { loadBarberWithLogin } from "../load-barber";
 import { DeleteForm } from "./delete-form";
 

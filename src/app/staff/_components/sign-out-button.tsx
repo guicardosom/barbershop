@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { signOutAction } from "./actions";
+import { signOutAction } from "../_actions/actions";
 import { useReady } from "./client-parts";
 
 export function SignOutButton() {

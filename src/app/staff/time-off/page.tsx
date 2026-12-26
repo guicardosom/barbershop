@@ -9,7 +9,7 @@ import { listTimeOff } from "@/booking/time-off";
 import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db";
-import { BackLink, Loading, Screen, Title } from "../staff-parts";
+import { BackLink, Loading, Screen, Title } from "../_components/staff-parts";
 import { TimeOffCard } from "./parts";
 import { RemoveButton } from "./remove-button";
 

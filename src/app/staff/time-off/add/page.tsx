@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { listBarberAccounts } from "@/auth/accounts";
 import { requireOwner } from "@/auth/require";
 import { getDb } from "@/db";
-import { Loading } from "../../staff-parts";
+import { Loading } from "../../_components/staff-parts";
 import { TimeOffForm } from "../time-off-form";
 
 export const metadata: Metadata = {

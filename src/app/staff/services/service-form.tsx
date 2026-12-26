@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { formatPrice } from "@/booking/display";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { useFocusInvalid, useFocusOn } from "../client-parts";
-import { createServiceAction, updateServiceAction } from "../owner-actions";
-import { Done, useSend } from "../owner-client-parts";
-import { Note, SaveFailed } from "../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../staff-parts";
+import { useFocusInvalid, useFocusOn } from "../_components/client-parts";
+import { createServiceAction, updateServiceAction } from "../_actions/owner-actions";
+import { Done, useSend } from "../_components/owner-client-parts";
+import { Note, SaveFailed } from "../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../_components/staff-parts";
 import { parseMinutesText, parsePriceText } from "./service-text";
 
 type Values = { name: string; durationMinutes: number; priceCents: number };

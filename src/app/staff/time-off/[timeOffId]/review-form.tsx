@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { Affected } from "@/booking/time-off";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useFocusOn, useReady } from "../../client-parts";
-import { approveTimeOffAction, refuseTimeOffAction } from "../../schedule-actions";
-import { Actions, BackLink, Facts, Screen, Title } from "../../staff-parts";
+import { useFocusOn, useReady } from "../../_components/client-parts";
+import { approveTimeOffAction, refuseTimeOffAction } from "../../_actions/schedule-actions";
+import { Actions, BackLink, Facts, Screen, Title } from "../../_components/staff-parts";
 import { AffectedList, affectedTitle, NOTHING_CANCELLED } from "../parts";
 
 const LIST = "/staff/time-off/requests";

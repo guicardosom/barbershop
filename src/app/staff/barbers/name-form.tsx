@@ -5,11 +5,11 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { useFocusInvalid, useFocusOn } from "../client-parts";
-import { createBarberAction, renameBarberAction } from "../owner-actions";
-import { Done, useSend } from "../owner-client-parts";
-import { Note, SaveFailed } from "../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../staff-parts";
+import { useFocusInvalid, useFocusOn } from "../_components/client-parts";
+import { createBarberAction, renameBarberAction } from "../_actions/owner-actions";
+import { Done, useSend } from "../_components/owner-client-parts";
+import { Note, SaveFailed } from "../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../_components/staff-parts";
 
 /** Adds a barber, or renames the one given. */
 export function NameForm({ barber }: { barber?: { id: string; name: string } }) {

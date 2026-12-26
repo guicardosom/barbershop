@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { Affected } from "@/booking/needs-barber";
 import type { BarberChangeResult } from "@/owner/barbers";
-import { useSend } from "../owner-client-parts";
+import { useSend } from "../_components/owner-client-parts";
 
 export function useBarberChange(
   action: (seen: string[]) => Promise<BarberChangeResult | { ok: false; reason: "error" }>,

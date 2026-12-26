@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { listBarberAccounts, upcomingAppointments } from "@/auth/accounts";
 import { requireOwner } from "@/auth/require";
 import { buttonClass } from "@/components/ui/button";
-import { BackLink, Loading, Screen, Title } from "../staff-parts";
+import { BackLink, Loading, Screen, Title } from "../_components/staff-parts";
 
 export const metadata: Metadata = {
   title: "Staff accounts",

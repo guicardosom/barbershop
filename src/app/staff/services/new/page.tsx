@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireOwner } from "@/auth/require";
-import { Loading } from "../../staff-parts";
+import { Loading } from "../../_components/staff-parts";
 import { ServiceForm } from "../service-form";
 
 export const metadata: Metadata = {

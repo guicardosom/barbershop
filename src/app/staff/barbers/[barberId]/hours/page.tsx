@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Loading } from "../../../staff-parts";
+import { Loading } from "../../../_components/staff-parts";
 import { loadBarber } from "../../load-barber";
 import { HoursForm } from "./hours-form";
 

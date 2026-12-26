@@ -5,8 +5,8 @@ import { requireOwner } from "@/auth/require";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { listBarbers } from "@/owner/barbers";
-import { ActiveMark } from "../owner-parts";
-import { BackLink, Loading, Screen, Title } from "../staff-parts";
+import { ActiveMark } from "../_components/owner-parts";
+import { BackLink, Loading, Screen, Title } from "../_components/staff-parts";
 
 export const metadata: Metadata = {
   title: "Barbers",

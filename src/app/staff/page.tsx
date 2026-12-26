@@ -7,8 +7,8 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { InfoIcon } from "@/components/ui/icons";
 import { getDb } from "@/db";
-import { SignOutButton } from "./sign-out-button";
-import { Facts, Loading, Screen, Title } from "./staff-parts";
+import { SignOutButton } from "./_components/sign-out-button";
+import { Facts, Loading, Screen, Title } from "./_components/staff-parts";
 
 export const metadata: Metadata = {
   title: "Staff home",

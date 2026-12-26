@@ -5,8 +5,8 @@ import { formatPrice } from "@/booking/display";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { listServices } from "@/owner/services";
-import { ActiveMark, Note } from "../owner-parts";
-import { BackLink, Loading, Screen, Title } from "../staff-parts";
+import { ActiveMark, Note } from "../_components/owner-parts";
+import { BackLink, Loading, Screen, Title } from "../_components/staff-parts";
 
 export const metadata: Metadata = {
   title: "Services",

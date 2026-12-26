@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon } from "@/components/ui/icons";
-import { Heading } from "../book/booking-parts";
+import { Heading } from "../../book/booking-parts";
 import { useReady } from "./client-parts";
 import { Screen } from "./staff-parts";
 

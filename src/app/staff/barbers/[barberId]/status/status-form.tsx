@@ -4,11 +4,11 @@
 import type { Affected } from "@/booking/needs-barber";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
-import { useFocusOn } from "../../../client-parts";
-import { setBarberActiveAction } from "../../../owner-actions";
-import { Done } from "../../../owner-client-parts";
-import { Note, SaveFailed } from "../../../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { useFocusOn } from "../../../_components/client-parts";
+import { setBarberActiveAction } from "../../../_actions/owner-actions";
+import { Done } from "../../../_components/owner-client-parts";
+import { Note, SaveFailed } from "../../../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 import { ChangeSaved, ConfirmChange } from "../../change-screens";
 import { useBarberChange } from "../../use-barber-change";
 

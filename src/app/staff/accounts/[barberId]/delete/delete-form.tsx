@@ -6,10 +6,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { CheckIcon, InfoIcon } from "@/components/ui/icons";
 import type { DeletePreview } from "@/owner/delete-preview";
-import { deleteAccountAction, type DeleteOutcome } from "../../../actions";
-import { useFocusOn, useReady } from "../../../client-parts";
-import { BookingCard, WillBeOffered, emailedTitle } from "../../../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { deleteAccountAction, type DeleteOutcome } from "../../../_actions/actions";
+import { useFocusOn, useReady } from "../../../_components/client-parts";
+import { BookingCard, WillBeOffered, emailedTitle } from "../../../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 
 export function DeleteForm({
   name,

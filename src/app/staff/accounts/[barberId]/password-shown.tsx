@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { CopyIcon } from "@/components/ui/icons";
-import { Actions, Facts, Screen, Title } from "../../staff-parts";
+import { Actions, Facts, Screen, Title } from "../../_components/staff-parts";
 
 // The only time a new password is on screen. "Done" is a full page load, so the
 // password does not stay in the app's memory.
