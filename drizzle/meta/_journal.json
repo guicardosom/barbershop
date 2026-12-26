@@ -71,6 +71,13 @@
       "when": 1798235091083,
       "tag": "0009_barber_day_view",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798310270686,
+      "tag": "0010_owner_management",
+      "breakpoints": true
     }
   ]
 }
