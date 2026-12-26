@@ -23,9 +23,11 @@ async function Accounts() {
   await requireOwner();
   const db = getDb();
   const now = new Date();
+  // Active barbers first. The sort is stable, so each group stays in name order.
+  const accounts = (await listBarberAccounts(db)).toSorted((a, b) => Number(b.active) - Number(a.active));
   // For a barber whose login was removed: what is still booked with them.
   const barbers = await Promise.all(
-    (await listBarberAccounts(db)).map(async (barber) => ({
+    accounts.map(async (barber) => ({
       ...barber,
       stillBooked:
         barber.userId || barber.active ? 0 : (await upcomingAppointments(db, barber.barberId, now)).length,
