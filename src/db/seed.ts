@@ -1,12 +1,12 @@
 // Seed data for the made-up shop. Run with `pnpm db:seed`, which uses the
 // Neon development branch from .env.local.
 //
-// Safe to run more than once: every row has a fixed id and is upserted.
+// Safe to run more than once: every row has a fixed id, and a rerun only adds
+// what is missing. It never overwrites, so what the owner edited stays (D-102).
 // Only reference data is seeded: no customers or appointments.
 //
 // Runs with Node's built-in TypeScript support (no build step), so imports
 // keep their .ts extension and only type syntax Node can strip is allowed.
-import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import {
@@ -84,50 +84,32 @@ async function main() {
   const db = drizzle(pool);
 
   try {
-    await db.transaction(async (tx) => {
-      await tx
+    const added = await db.transaction(async (tx) => {
+      const newServices = await tx
         .insert(services)
         .values(serviceRows)
-        .onConflictDoUpdate({
-          target: services.id,
-          set: {
-            name: sql`excluded.name`,
-            durationMinutes: sql`excluded.duration_minutes`,
-            priceCents: sql`excluded.price_cents`,
-            sortOrder: sql`excluded.sort_order`,
-            updatedAt: sql`now()`,
-          },
-        });
+        .onConflictDoNothing()
+        .returning({ id: services.id });
 
-      await tx
+      const newBarbers = await tx
         .insert(barbers)
         .values(barberRows)
-        .onConflictDoUpdate({
-          target: barbers.id,
-          set: { name: sql`excluded.name`, updatedAt: sql`now()` },
-        });
+        .onConflictDoNothing()
+        .returning({ id: barbers.id });
 
-      await tx.insert(barberServices).values(barberServiceRows).onConflictDoNothing();
-
-      await tx
-        .insert(workingHours)
-        .values(workingHoursRows)
-        .onConflictDoUpdate({
-          target: workingHours.id,
-          set: {
-            barberId: sql`excluded.barber_id`,
-            weekday: sql`excluded.weekday`,
-            startTime: sql`excluded.start_time`,
-            endTime: sql`excluded.end_time`,
-            updatedAt: sql`now()`,
-          },
-        });
+      // Only for barbers just made: the owner may have changed what an older
+      // one does and when, and a missing row is then on purpose.
+      const isNew = (row: { barberId: string }) => newBarbers.some((b) => b.id === row.barberId);
+      const does = barberServiceRows.filter(isNew);
+      const hours = workingHoursRows.filter(isNew);
+      if (does.length > 0) await tx.insert(barberServices).values(does).onConflictDoNothing();
+      if (hours.length > 0) await tx.insert(workingHours).values(hours).onConflictDoNothing();
+      return { services: newServices.length, barbers: newBarbers.length, does: does.length, hours: hours.length };
     });
 
     console.log(
-      `Seeded ${serviceRows.length} services, ${barberRows.length} barbers, ` +
-        `${barberServiceRows.length} barber services and ` +
-        `${workingHoursRows.length} working-hours rows.`,
+      `Added ${added.services} services, ${added.barbers} barbers, ` +
+        `${added.does} barber services and ${added.hours} working-hours rows.`,
     );
   } finally {
     await pool.end();

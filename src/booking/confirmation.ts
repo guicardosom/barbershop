@@ -3,8 +3,9 @@
 // page shows: no email, no phone. Never log the token.
 import { and, eq, ne } from "drizzle-orm";
 import { appointments, barbers, customers, services } from "../db/schema";
+import { DELETED_NAME } from "./retention";
 import { manageTokenHash, TOKEN_SHAPE } from "./manage-token";
-import { inApprovedTimeOff, type Db } from "./queries";
+import { needsNewBarber, type Db } from "./queries";
 
 export type Confirmation = {
   serviceName: string;
@@ -31,7 +32,7 @@ export async function getConfirmation(db: Db, token: string): Promise<Confirmati
       endsAt: appointments.endsAt,
       customerName: customers.name,
       status: appointments.status,
-      unavailable: inApprovedTimeOff,
+      unavailable: needsNewBarber,
     })
     .from(appointments)
     .innerJoin(services, eq(services.id, appointments.serviceId))
@@ -44,6 +45,8 @@ export async function getConfirmation(db: Db, token: string): Promise<Confirmati
   const { status, unavailable, ...shown } = row;
   return {
     ...shown,
+    // Not "Booked for Deleted customer" on an old link.
+    customerName: shown.customerName === DELETED_NAME ? null : shown.customerName,
     barberUnavailable: unavailable && status === "booked",
     durationMinutes: Math.round((row.endsAt.getTime() - row.startsAt.getTime()) / 60_000),
   };

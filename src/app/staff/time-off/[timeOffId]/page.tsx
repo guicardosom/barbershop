@@ -7,7 +7,7 @@ import { getTimeOff, previewApproval } from "@/booking/time-off";
 import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db";
-import { BackLink, Loading, Screen, Title } from "../../staff-parts";
+import { BackLink, Loading, Screen, Title } from "../../_components/staff-parts";
 import { ReviewForm } from "./review-form";
 
 export const metadata: Metadata = {

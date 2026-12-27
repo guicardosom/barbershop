@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { SHOP } from "@/lib/shop";
 import { openingHourRows } from "@/lib/shop-hours";
-import { BarberTools } from "./barber-tools";
-import { ShopStatus, ShopStatusSkeleton } from "./shop-status";
+import { BarberTools } from "./_home/barber-tools";
+import { ShopStatus, ShopStatusSkeleton } from "./_home/shop-status";
 
 export const metadata: Metadata = { title: SHOP.name };
 

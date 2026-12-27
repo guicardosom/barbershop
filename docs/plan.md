@@ -1,6 +1,6 @@
 # Barbershop booking system plan
 
-Last updated: Dec 25, 2026
+Last updated: Dec 26, 2026
 
 ## Goal and users
 
@@ -69,7 +69,7 @@ These targets set the quality bar for the demo.
 | Mobile        | Every customer screen works at 360 px width                                                |
 | Speed         | Available slots load in under 1 second                                                     |
 | Security      | HTTPS, hashed passwords, role checks on the server, rate limits and a bot check on booking |
-| Privacy       | Collect only contact details needed for booking; support deletion on request               |
+| Privacy       | Collect only contact details needed for booking; erase it 30 days after the visit          |
 | Messaging     | No marketing messages without consent                                                      |
 | Accessibility | WCAG 2.1 AA: keyboard use, labels, contrast                                                |
 | Time          | Store UTC, show shop local time (America/Toronto), test daylight saving changes            |
@@ -194,13 +194,18 @@ A time that was never a slot (outside working hours, off the quarter hour, or ou
 
 Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, from a time on the first day to a time on the last.
 
-### Step 8: Owner management
+### Step 8: Owner management (done)
 
 1. Create, edit and deactivate services and barbers (F10).
 2. Set which services each barber offers, and their working hours.
-3. Anonymize a customer's details on request.
+3. Erase customers' details 30 days after each visit, from the daily job (D-103).
+4. A change that leaves a booking without its barber offers the customer another (D-99).
 
-### Step 9: Final polish
+Built: the rules in `src/owner/`, the screens in `src/app/staff/` (designs 17 and 18; the customer screens of design 19 were removed, D-103).
+
+### Step 9: Final polish (done)
 
 1. Check accessibility across the whole app (WCAG 2.1 AA).
 2. Finish the README, screenshots and case study.
+
+Done: the checks of D-74, at 320 px too; framing headers (D-104); an error page; the README and `docs/case-study.md`. Not done: a pass with a screen reader.

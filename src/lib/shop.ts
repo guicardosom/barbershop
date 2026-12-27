@@ -1,10 +1,13 @@
 // The made-up shop's public details, in one place (docs/brand.md).
+/** Customers' details are erased this many days after the visit (D-103). */
+export const RETENTION_DAYS = 30;
+
 export const SHOP = {
   name: "Kingsman Barbershop",
   /** Fictional: 555-0100 to 555-0199 is reserved for fiction in North America. */
   phone: "(416) 555-0123",
   phoneHref: "tel:+14165550123",
-  address: "[SHOP ADDRESS], Toronto, ON",
+  address: "123 Example Street, Toronto, ON",
 } as const;
 
 /**

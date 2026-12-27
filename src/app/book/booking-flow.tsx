@@ -522,7 +522,7 @@ function NoticeAlert({ notice }: { notice: Notice }) {
   switch (notice.kind) {
     case "slot_taken":
       return (
-        <Alert tone="warning" title="That time was just taken">
+        <Alert tone="warning" role="alert" title="That time was just taken">
           {notice.barberName ?? "No barber"} {notice.barberName ? "is no longer free" : "is free"} at{" "}
           {notice.time} on {notice.day}. Pick another time. Your details are saved, and the bot check
           runs again when you book.
@@ -530,13 +530,13 @@ function NoticeAlert({ notice }: { notice: Notice }) {
       );
     case "time_not_offered":
       return (
-        <Alert tone="warning" title="That time is no longer offered">
+        <Alert tone="warning" role="alert" title="That time is no longer offered">
           The shop&apos;s times changed. Pick another time. Your details are saved.
         </Alert>
       );
     case "unavailable":
       return (
-        <Alert tone="warning" title="That service or barber is no longer available">
+        <Alert tone="warning" role="alert" title="That service or barber is no longer available">
           Pick again. Your details are saved.
         </Alert>
       );

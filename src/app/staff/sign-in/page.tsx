@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SHOP } from "@/lib/shop";
-import { Screen, Title } from "../staff-parts";
+import { Screen, Title } from "../_components/staff-parts";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {

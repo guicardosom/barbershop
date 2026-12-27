@@ -5,9 +5,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { InfoIcon } from "@/components/ui/icons";
-import { createAccountAction, type CreateOutcome } from "../../../actions";
-import { useFocusOn, useReady } from "../../../client-parts";
-import { Actions, BackLink, Facts, Screen, Title } from "../../../staff-parts";
+import { createAccountAction, type CreateOutcome } from "../../../_actions/actions";
+import { useFocusOn, useReady } from "../../../_components/client-parts";
+import { Actions, BackLink, Facts, Screen, Title } from "../../../_components/staff-parts";
 import { PasswordShown } from "../password-shown";
 
 export function CreateForm({ barberId, name, hidden }: { barberId: string; name: string; hidden: boolean }) {

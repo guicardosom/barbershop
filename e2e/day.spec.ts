@@ -149,11 +149,11 @@ test("a walk-in, a time off request, its approval and the customer's new barber"
   await expect(heading(owner)).toHaveText("Time off requests");
   await expect(owner.getByText("No requests waiting")).toBeVisible();
   await checkScreen(owner);
-  await emailAfter(from, /^Your barber is away: (Dana|Theo) is free/);
+  await emailAfter(from, /^Your barber is not available: (Dana|Theo) is free/);
 
   // The customer takes the offer.
   await customer.goto(managePath);
-  await expect(heading(customer)).toHaveText("Your barber is away");
+  await expect(heading(customer)).toHaveText("Your barber is not available");
   await checkScreen(customer);
   from = sent().length;
   await customer.getByRole("button", { name: /^Accept (Dana|Theo)$/ }).click();

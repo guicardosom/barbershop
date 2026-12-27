@@ -7,8 +7,8 @@ import { Alert } from "@/components/ui/alert";
 import { buttonClass } from "@/components/ui/button";
 import { InfoIcon } from "@/components/ui/icons";
 import { getDb } from "@/db";
-import { SignOutButton } from "./sign-out-button";
-import { Facts, Loading, Screen, Title } from "./staff-parts";
+import { SignOutButton } from "./_components/sign-out-button";
+import { Facts, Loading, Screen, Title } from "./_components/staff-parts";
 
 export const metadata: Metadata = {
   title: "Staff home",
@@ -73,6 +73,12 @@ async function StaffHome() {
           <>
             <a href="/staff/time-off/requests" className={buttonClass("secondary")}>
               Time off requests
+            </a>
+            <a href="/staff/services" className={buttonClass("secondary")}>
+              Services
+            </a>
+            <a href="/staff/barbers" className={buttonClass("secondary")}>
+              Barbers
             </a>
             <a href="/staff/accounts" className={buttonClass("secondary")}>
               Staff accounts

@@ -1,6 +1,6 @@
 # Architecture
 
-Last updated: Dec 25, 2026 (through step 7)
+Last updated: Dec 26, 2026 (through step 9)
 
 A map of the code: what lives where, and how a request moves through it. It holds no reasons and no instructions, so it does not repeat the other docs. The reasons are in `docs/decisions.md`, and IDs like D-32 below point to them. Each fact lives in one place:
 
@@ -15,7 +15,7 @@ A map of the code: what lives where, and how a request moves through it. It hold
 
 ## What exists today
 
-Steps 1 to 5 (setup, data model, booking logic, the customer booking screens with the bot check and rate limits, then emails, cancel and reschedule) are done, and so is the home page. So is step 6 (staff login: `src/auth/` and `src/app/staff/`). So is step 7 (barber day view: the rules in `src/booking/`, the screens in `src/app/staff/`). Steps 8 and 9 are not started. The step list is in `docs/plan.md`, "Build order".
+All nine steps of the build order in `docs/plan.md` are done. Customers book, cancel and reschedule without an account; staff work under `/staff`.
 
 ```mermaid
 flowchart LR
@@ -47,16 +47,20 @@ src/
   booking/       Booking rules: slots, assignment, the booking transaction, input, tokens
   email/         The email queue, rendering and sending
   auth/          Staff login, roles and accounts
+  owner/         The owner's services, barbers and hours
   lib/           Rate limit, client address, Turnstile check, health, logging, base URL, shop details and hours
   app/
-    page.tsx     Home page, with shop-status.tsx and barber-tools.tsx
+    page.tsx     Home page
+    _home/       Its status line and drawing
+    error.tsx    The page for an unexpected failure
+    staff/       Staff screens; shared parts in _components/, server actions in _actions/
     api/slots/   GET route: free start times for one day
     api/health/  Health check
     api/cron/emails/          The daily email job
     book/        The booking screens (one route) and the server action
     book/confirmed/[token]/   The private confirmation page
   components/    Header and small UI parts
-drizzle/         SQL migrations 0000 to 0009
+drizzle/         SQL migrations 0000 to 0010
 e2e/             Playwright tests and their support code
 docs/            Plan, deploy, testing, brand, this file, design images
 ```
@@ -66,9 +70,9 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 ## Data (`src/db/`)
 
 - `schema.ts`: thirteen tables (`services`, `barbers`, `barber_services`, `working_hours`, `time_off`, `customers`, `appointments`, `rate_limits`, `emails`, and Better Auth's `user`, `session`, `account`, `verification`). Field details are in `docs/plan.md`, "Data model". Why it is shaped this way: `docs/decisions.md`, "Data model" (D-26 to D-37).
-- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005`, `0006` and `0008` are generated and carry hand-added grants; `0008` also adds the triggers that protect owners (D-88), and `0009` replaces the overlap constraint so a no-show frees its time (D-93).
+- Two migrations are hand-written: `0001` (the overlap constraint) and `0002` (the limited role). `0005`, `0006` and `0008` are generated and carry hand-added grants; `0008` also adds the triggers that protect owners (D-88), and `0009` replaces the overlap constraint so a no-show frees its time (D-93). `0010` is hand-written grants for owner management.
 - `index.ts`: a Drizzle client over one small `pg` pool, reused across hot reloads in development.
-- `seed.ts`: upserts the shop's reference data with fixed ids, so it can be run again.
+- `seed.ts`: inserts the shop's reference data with fixed ids, adding only what is missing (D-102).
 - `test-db.ts`, `test-db-guard.ts`, `db-target.ts`: keep tests on a local database and show which Neon host a migration would change.
 
 ## Booking rules (`src/booking/`)
@@ -89,6 +93,7 @@ The rules live in `src/booking/` as plain functions that take their dependencies
 | `staff-input.ts` | Zod schemas for what staff send |
 | `time-off.ts` | Request, withdraw, approve, refuse and remove time off |
 | `replacement.ts` | Who can take an affected booking at the same time |
+| `needs-barber.ts` | The bookings a change affects, and their offers |
 | `reassign.ts` | The owner moves an affected booking to another barber |
 | `walk-in.ts` | Add and remove walk-ins |
 | `mark-visit.ts` | Done, no-show and undo |
@@ -118,7 +123,25 @@ Why: D-05, D-41 and D-83. Both find the appointment by the token's hash and requ
 Why: D-94 to D-98. Each takes the signed-in staff member and checks their role and barber itself; for an existing appointment or time off, the barber comes from the row, not the request. Each locks the barber's row first (D-32). `findByManageTokenHash` and `findAppointment` lock an appointment in a statement of its own, so what they read next includes whatever the previous holder of the lock saved.
 
 - **Time off:** a barber's request is saved as `pending` and queues an email per owner. Approval locks the affected appointments, compares them with what the owner was shown, then approves, skips their pending reminders and queues a `barber_unavailable` email each.
-- **"Needs a new barber":** `inApprovedTimeOff` in `queries.ts`. The manage page's data, reminders, the day view and the owner's move all read it. The customer answers with the ordinary reschedule or cancel (D-96).
+- **"Needs a new barber":** `needsNewBarber` in `queries.ts` (D-99). The manage page's data, reminders, the day view and the owner's move all read it. The customer answers with the ordinary reschedule or cancel (D-96). It is written with table names spelled out: in a query with no join, Drizzle drops them from a selected expression.
+
+## Owner management (`src/owner/`)
+
+Why: D-99 and D-100. The screens that call this are in `src/app/staff/` (see Web). Each function takes the signed-in staff member and refuses anyone but the owner.
+
+| File | Role |
+|------|------|
+| `input.ts` | Zod schemas, including the opening hours limit |
+| `services.ts` | List, create, edit, deactivate |
+| `barbers.ts` | Create, rename, deactivate, services, weekly hours, delete login |
+| `delete-preview.ts` | What deleting a barber's login would do, without doing it |
+| `write.ts` | The shared transaction wrapper and name lock |
+
+A barber change, in one transaction: lock the barber's row, lock their upcoming appointments, note which already need a new barber, apply the change, and look again. If a newly affected booking was not on the screen, everything is rolled back and the list is returned. Otherwise each gets a `barber_unavailable` email. Deleting a login does the same through a hook in `deleteBarberAccount`. The deactivate and delete screens show the list before anything is tried (`previewRemoval`); the services and hours screens get it from the first, refused, save.
+
+## Old details (`src/booking/retention.ts`)
+
+Why: D-103. `eraseOldDetails` runs first in the daily job (`/api/cron/emails`), apart from the emails, so a failure in one does not stop the other.
 
 ## Email (`src/email/`)
 
@@ -158,6 +181,7 @@ A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then, holdin
 - `client-address.ts`: the client address as a keyed hash (D-46).
 - `turnstile.ts`: the server-side Cloudflare check (D-47).
 - `log-error.ts`: logs the error type and Postgres code only.
+- `safe-console.ts`: takes failed queries out of `console.error`; `src/instrumentation.ts` turns it on at server start (D-105).
 - `shop.ts`: name, phone, address and opening hours. The seed reads the hours too (D-77).
 - `shop-hours.ts`: the hours list and the open or closed status, in Toronto time.
 
@@ -165,19 +189,22 @@ A sign-in: `signIn` validates, counts the attempt in `rate_limits`, then, holdin
 
 The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 
-- **`/`** (`page.tsx`): prerendered, with no database. `shop-status.tsx` alone renders per request (D-78).
+- **`/`** (`page.tsx`): prerendered, with no database. `_home/shop-status.tsx` alone renders per request (D-78).
 - **Header** (`components/site-header.tsx`): the same on every page. The shop name links to `/`, above a striped band.
 - **`/book`** (`page.tsx`): loads services and which barbers offer each, on every request, and passes them to `BookingFlow` with the server's clock and the Turnstile site key. `skeleton.tsx` stands in for step 1 while they load.
 - **`BookingFlow`** (`booking-flow.tsx`): one client component that owns all the state. The steps are `step-service`, `step-barber`, `step-time` and `step-details`. `frame.tsx` is the card and progress frame, and `turnstile.tsx` loads Cloudflare's script and reports its status.
 - **`/api/slots`**: rate limit, then `listSlots`. Returns the times and the server's `now`, never cached. A manage token in the `x-manage-token` header lets that booking's own time count as free, for rescheduling.
-- **`/api/cron/emails`**: the daily job. Refuses without the scheduler's secret, and answers with counts only.
+- **`/api/cron/emails`**: the daily job (emails and erasing old details). Refuses without the scheduler's secret, and answers with counts only.
 - **`submitBooking`** (`actions.ts`): the booking's server action. `guardBooking`, then `placeBooking`. On success the answer carries the confirmation path.
 - **`/book/confirmed/[token]`**: the private confirmation page (D-52, D-63). Links to the manage page.
 - **`/book/manage/[token]`**: cancel and reschedule (D-84). `page.tsx` reads the booking; `manage-flow.tsx` is one client component for every screen, with the screen in `?view=`. `actions.ts` rate limits, then calls `change-booking.ts`. Rescheduling reuses the barber cards and `step-time.tsx`.
 - **`booking-parts.tsx`**: the card, details list and shop box shared by the last two.
-- **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset`, `delete` and `upcoming` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
-- **The schedule screens** (designs 14 to 16): `staff/day/` (`?date=&barber=`), with `walk-in/`, `remove/` and, for the owner, `move/`; `staff/time-off/` for a barber's own time off, with `new/`, and for the owner `requests/`, `add/` and `[timeOffId]/`, which the owner's email links to. `staff/schedule-actions.ts` holds their server actions; the functions they call check the role and whose schedule it is. Times and dates are typed as text and read by `booking/form-text.ts`.
+- **`/staff`** (`staff/`): `sign-in/`, the home page, `password/` and, for the owner, `accounts/` with `[barberId]/create`, `reset`, `delete` and `upcoming` (designs 10 to 13). Each page checks the session inside `<Suspense>` (`requireStaff`, `requireOwner`), and `staff/_actions/actions.ts` checks it again for every change. Links between them are full page loads (D-91). No customer screen links here. `next.config.ts` marks them `no-store` and `noindex`.
+- **The schedule screens** (designs 14 to 16): `staff/day/` (`?date=&barber=`), with `walk-in/`, `remove/` and, for the owner, `move/`; `staff/time-off/` for a barber's own time off, with `new/`, and for the owner `requests/`, `add/` and `[timeOffId]/`, which the owner's email links to. `staff/_actions/schedule-actions.ts` holds their server actions; the functions they call check the role and whose schedule it is. Times and dates are typed as text and read by `booking/form-text.ts`.
+- **The owner screens** (designs 17 and 18): `staff/services/` with `new/` and `[serviceId]/edit` and `status`; `staff/barbers/` with `new/` and `[barberId]/`, `rename`, `status`, `services` and `hours`. `staff/_actions/owner-actions.ts` holds their server actions, and `staff/_actions/staff-deps.ts` is shared with the schedule actions. The hours boxes are read and checked in `barbers/hours-text.ts`.
 - **Manage page, barber away** (design `07-manage-barber-unavailable-*`): when the booked barber has approved time off, `manage-flow.tsx` shows the offered barber. Accepting is an ordinary reschedule at the same time.
+- **Headers** (`next.config.ts`): no page can be framed (D-104), and private pages are never cached or indexed.
+- **`error.tsx`**: shown when a page fails unexpectedly. It says nothing about the error (D-49) and offers a retry.
 - **`globals.css`**: the Tailwind 4 `@theme` tokens from the design spec.
 
 ## One booking, end to end
@@ -197,5 +224,7 @@ The screen choices are in `docs/decisions.md`, "Booking screens" (D-53 to D-65).
 4. The email is sent after the response. A time taken meanwhile returns to the list; a booking changed elsewhere asks for a reload.
 
 ## Known gaps and release steps
+
+What keeps database values out of the log (D-105) covers database errors only. Another kind of error that Next.js logs keeps its message.
 
 What the tests do not cover is in `docs/testing.md`, "What is not covered". The release checklist is in `.github/pull_request_template.md`, and its setup steps are in `docs/deploy.md`.

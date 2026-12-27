@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Loading } from "../../../staff-parts";
+import { getDb } from "@/db";
+import { previewDelete } from "@/owner/delete-preview";
+import { Loading } from "../../../_components/staff-parts";
 import { loadBarberWithLogin } from "../load-barber";
 import { DeleteForm } from "./delete-form";
 
@@ -21,5 +24,7 @@ export default function DeletePage({ params }: Props) {
 
 async function Delete({ params }: Pick<Props, "params">) {
   const { name, userId } = await loadBarberWithLogin(params);
-  return <DeleteForm name={name} userId={userId} />;
+  const preview = await previewDelete(getDb(), userId, new Date());
+  if (!preview) redirect("/staff/accounts");
+  return <DeleteForm name={name} userId={userId} preview={preview} />;
 }

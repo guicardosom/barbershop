@@ -10,10 +10,10 @@ import { Field } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
 import { RadioCard } from "@/components/ui/radio-card";
 import { Heading } from "../../book/booking-parts";
-import { BarberRadios, type PickerBarber } from "../barber-picker";
-import { useFocusOn, useReady } from "../client-parts";
-import { requestTimeOffAction } from "../schedule-actions";
-import { Actions, BackLink, Facts, Screen, Title } from "../staff-parts";
+import { BarberRadios, type PickerBarber } from "../_components/barber-picker";
+import { useFocusOn, useReady } from "../_components/client-parts";
+import { requestTimeOffAction } from "../_actions/schedule-actions";
+import { Actions, BackLink, Facts, Screen, Title } from "../_components/staff-parts";
 import { AffectedList, affectedTitle, NOTHING_CANCELLED } from "./parts";
 
 type Errors = Partial<Record<"fromDate" | "toDate" | "fromTime" | "toTime" | "note", string>>;

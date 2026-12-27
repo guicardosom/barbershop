@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
-import { resetPasswordAction } from "../../../actions";
-import { useFocusOn, useReady } from "../../../client-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { resetPasswordAction } from "../../../_actions/actions";
+import { useFocusOn, useReady } from "../../../_components/client-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 import { PasswordShown } from "../password-shown";
 
 type Result = Awaited<ReturnType<typeof resetPasswordAction>>;

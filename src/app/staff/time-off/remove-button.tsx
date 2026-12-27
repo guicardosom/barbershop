@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useReady } from "../client-parts";
-import { removeTimeOffAction } from "../schedule-actions";
+import { useReady } from "../_components/client-parts";
+import { removeTimeOffAction } from "../_actions/schedule-actions";
 
 /** Withdraws a request, or removes approved time off (the owner only). */
 export function RemoveButton({

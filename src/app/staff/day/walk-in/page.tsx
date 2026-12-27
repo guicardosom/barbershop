@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { formatTime, formatWeekday } from "@/booking/display";
 import { listServicesOfBarber } from "@/booking/queries";
-import { Loading } from "../../staff-parts";
+import { Loading } from "../../_components/staff-parts";
 import { dayHref, loadDay, param, type Search } from "../load";
 import { WalkInForm } from "./walk-in-form";
 

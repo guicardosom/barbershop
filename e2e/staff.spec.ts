@@ -1,7 +1,7 @@
 // Staff sign-in and the owner's account screens, against the production build
 // and the app's limited database login.
 import type { Page } from "@playwright/test";
-import { BARBER_IDS, bookElsewhere } from "./support/db";
+import { BARBER_IDS, bookElsewhere, comingThursday } from "./support/db";
 import { E2E_OWNER_EMAIL } from "./support/env";
 import { alertWithText, chooseService, heading } from "./support/flow";
 import {
@@ -64,10 +64,8 @@ test("sign-in errors, up to too many attempts", async ({ page }) => {
 });
 
 test("a barber account: create, change password, reset, delete", async ({ page: owner, browser }) => {
-  // Far enough ahead to stay upcoming.
-  const inThreeDays = new Date(Date.now() + 3 * 86_400_000);
-  inThreeDays.setUTCHours(17, 0, 0, 0);
-  await bookElsewhere(BARBER_IDS.theo, inThreeDays.toISOString());
+  // Far enough ahead to stay upcoming, and inside Theo's working hours.
+  await bookElsewhere(BARBER_IDS.theo, comingThursday().toISOString());
 
   await signIn(owner, E2E_OWNER_EMAIL, ownerPassword());
   await checkScreen(owner);
@@ -133,10 +131,10 @@ test("a barber account: create, change password, reset, delete", async ({ page: 
   await link(owner, "Delete account for Theo").click();
   await expect(heading(owner)).toHaveText("Delete Theo's account?");
   await checkScreen(owner);
-  await button(owner, "Yes, delete account").click();
+  await expect(owner.getByRole("heading", { name: "1 upcoming booking" })).toBeVisible();
+  await button(owner, "Yes, delete and email customers").click();
   await expect(heading(owner)).toHaveText("Account deleted");
-  await expect(owner.getByText("1 upcoming appointment is still booked")).toBeVisible();
-  await expect(link(owner, "else@example.com")).toBeVisible();
+  await expect(owner.getByText("1 customer was emailed")).toBeVisible();
   await checkScreen(owner);
   await link(owner, "Back to staff accounts").click();
   await expect(link(owner, "Create account for Theo")).toBeVisible();
@@ -162,7 +160,7 @@ test("a hidden barber is made bookable again, and a deletion with nothing booked
   await link(page, "Done").click();
   await link(page, "Delete account for Theo").click();
   await button(page, "Yes, delete account").click();
-  await expect(page.getByText("No upcoming appointments")).toBeVisible();
+  await expect(page.getByText("No one was emailed")).toBeVisible();
   await checkScreen(page);
   await link(page, "Back to staff accounts").click();
   await link(page, "Create account for Theo").click();

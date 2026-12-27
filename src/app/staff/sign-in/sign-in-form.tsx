@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { signInAction } from "../actions";
-import { useFocusOn, useReady } from "../client-parts";
+import { signInAction } from "../_actions/actions";
+import { useFocusOn, useReady } from "../_components/client-parts";
 
 type Result = Awaited<ReturnType<typeof signInAction>>;
 

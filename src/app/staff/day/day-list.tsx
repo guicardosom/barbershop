@@ -7,8 +7,8 @@ import { formatTimeRange, timeOffOnDay } from "@/booking/display";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { CheckIcon, ClockIcon, CrossCircleIcon, WarningIcon } from "@/components/ui/icons";
-import { useFocusOn, useReady } from "../client-parts";
-import { markVisitAction } from "../schedule-actions";
+import { useFocusOn, useReady } from "../_components/client-parts";
+import { markVisitAction } from "../_actions/schedule-actions";
 
 type Status = DayAppointment["status"];
 type Problem = "error" | "time_taken" | "changed";

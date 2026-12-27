@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db";
 import { upcomingAppointments } from "@/auth/accounts";
 import { Alert } from "@/components/ui/alert";
-import { BackLink, Loading, Screen, Title } from "../../../staff-parts";
+import { BackLink, Loading, Screen, Title } from "../../../_components/staff-parts";
 import { AppointmentList, upcomingTitle } from "../appointment-list";
 import { loadBarber } from "../load-barber";
 
@@ -42,7 +42,7 @@ async function Upcoming({ params }: Pick<Props, "params">) {
       ) : (
         <>
           <Alert tone="warning" title={upcomingTitle(appointments.length)}>
-            Contact each customer and move or cancel the booking by hand.
+            Online customers can choose another barber by their private link. Walk-ins you handle by hand.
           </Alert>
           <AppointmentList appointments={appointments} />
         </>
