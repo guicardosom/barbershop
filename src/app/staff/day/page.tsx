@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { addDays, formatDayHeading, relativeDay } from "@/booking/display";
 import { buttonClass } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
-import { BarberLinks } from "../barber-picker";
-import { BackLink, Loading, Screen, Title } from "../staff-parts";
+import { BarberLinks } from "../_components/barber-picker";
+import { BackLink, Loading, Screen, Title } from "../_components/staff-parts";
 import { DayList } from "./day-list";
 import { dayHref, loadDay, type Search } from "./load";
 

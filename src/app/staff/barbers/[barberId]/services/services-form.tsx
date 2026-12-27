@@ -4,10 +4,10 @@ import { useState, type FormEvent } from "react";
 import { formatPrice } from "@/booking/display";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
-import { useFocusOn } from "../../../client-parts";
-import { setBarberServicesAction } from "../../../owner-actions";
-import { Note, SaveFailed } from "../../../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { useFocusOn } from "../../../_components/client-parts";
+import { setBarberServicesAction } from "../../../_actions/owner-actions";
+import { Note, SaveFailed } from "../../../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 import { ChangeSaved, ConfirmChange } from "../../change-screens";
 import { useBarberChange } from "../../use-barber-change";
 

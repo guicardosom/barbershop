@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getDb } from "@/db";
 import { listServices } from "@/owner/services";
-import { Loading } from "../../../staff-parts";
+import { Loading } from "../../../_components/staff-parts";
 import { loadBarber } from "../../load-barber";
 import { ServicesForm } from "./services-form";
 

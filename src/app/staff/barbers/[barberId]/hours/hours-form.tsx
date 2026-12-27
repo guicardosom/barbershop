@@ -5,10 +5,10 @@ import { formatHours } from "@/booking/display";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ErrorIcon } from "@/components/ui/icons";
-import { useFocusOn } from "../../../client-parts";
-import { setBarberHoursAction } from "../../../owner-actions";
-import { Note, SaveFailed } from "../../../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { useFocusOn } from "../../../_components/client-parts";
+import { setBarberHoursAction } from "../../../_actions/owner-actions";
+import { Note, SaveFailed } from "../../../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 import { ChangeSaved, ConfirmChange } from "../../change-screens";
 import {
   WEEKDAYS,

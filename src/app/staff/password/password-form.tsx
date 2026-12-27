@@ -6,9 +6,9 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
 import { Heading } from "../../book/booking-parts";
-import { changePasswordAction } from "../actions";
-import { useFocusOn, useReady } from "../client-parts";
-import { Actions, BackLink, Screen, Title } from "../staff-parts";
+import { changePasswordAction } from "../_actions/actions";
+import { useFocusOn, useReady } from "../_components/client-parts";
+import { Actions, BackLink, Screen, Title } from "../_components/staff-parts";
 
 type Result = Awaited<ReturnType<typeof changePasswordAction>>;
 

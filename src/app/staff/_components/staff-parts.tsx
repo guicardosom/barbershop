@@ -6,9 +6,9 @@
 // Back would show a stale list or bring back a new password.
 import type { ReactNode, Ref } from "react";
 import { ChevronLeftIcon } from "@/components/ui/icons";
-import { Screen } from "../book/booking-parts";
+import { Screen } from "../../book/booking-parts";
 
-export { Screen } from "../book/booking-parts";
+export { Screen } from "../../book/booking-parts";
 
 /** Under the content: stacked on phones, side by side from 768 px. */
 export function Actions({ children }: { children: ReactNode }) {

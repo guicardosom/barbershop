@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db";
 import { upcomingAppointments } from "@/auth/accounts";
 import { Alert } from "@/components/ui/alert";
-import { BackLink, Loading, Screen, Title } from "../../../staff-parts";
+import { BackLink, Loading, Screen, Title } from "../../../_components/staff-parts";
 import { AppointmentList, upcomingTitle } from "../appointment-list";
 import { loadBarber } from "../load-barber";
 

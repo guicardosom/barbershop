@@ -10,6 +10,10 @@ There are three kinds of tests:
 
 CI runs all three only for pushes to `development` and `master`, and for pull requests into them.
 
+## If the test database will not start
+
+Windows sometimes reserves a block of ports that includes 54329 (`netsh interface ipv4 show excludedportrange protocol=tcp`), and Docker then says the port is "forbidden by its access permissions". Restarting Windows usually moves the block. Or restart its network address service, from an administrator PowerShell: `net stop winnat`, then `net start winnat`.
+
 ## Database tests
 
 Database tests check rules that only Postgres can prove, such as the double-booking rule. They **delete all data** in the database they use, so they run only against a throwaway Postgres 18 in Docker, never against Neon.
@@ -97,8 +101,8 @@ The reasons for these choices (own database, production build, stubbed Cloudflar
 - **No retries.** A test that fails once is flaky, and a retry would hide it. Failed tests keep a trace in `test-results/`.
 - **Projects.** `mobile` (360 px) runs everything. `other-timezone` runs the booking, Back and time zone tests with the browser set to Pacific/Auckland. `desktop` (1280 and 768 px) checks the card layout.
 - **Staff login.** The global setup makes an owner the way `pnpm staff:owner` does, with a new password each run. `e2e/staff.spec.ts` covers sign-in errors and the limit, a barber account from creation to deletion, password change and reset, and axe at 360 px and 1280 px. `e2e/day.spec.ts` covers a walk-in, a time off request and its approval, the customer accepting the offered barber, the owner adding time off and moving a booking, with the same checks. `e2e/owner.spec.ts` covers services, barbers, shorter hours and the customer accepting the offer, and erasing a customer's details; it restores the seeded shop around each test. All three use `e2e/support/staff.ts`.
-- **What is covered.** A full booking at 360 px, picking the day dynamically; browser Back and Forward going one step; the shop's dates and times in another time zone; slot taken (named barber and any barber), time no longer offered, barber no longer available, too many attempts and field errors; the bot check failing, expiring, not loading, showing a challenge and timing out after 15 seconds; no Cloudflare script on the confirmation page; cancel and reschedule from the emailed link, a time taken meanwhile, a booking changed in another tab, too late, past and a service that is gone; axe (WCAG 2.1 A and AA) on the home page and every main screen and error state.
-- **What is not covered.** The generic "something went wrong" alert has no test, because nothing in the app can be made to fail on demand. The real Cloudflare widget is not exercised. Axe finds only part of the accessibility problems, so keyboard use (Tab order, focus after each step, the Back button) and screen reader wording still need a manual pass.
+- **What is covered.** A full booking at 360 px, picking the day dynamically; browser Back and Forward going one step; the shop's dates and times in another time zone; slot taken (named barber and any barber), time no longer offered, barber no longer available, too many attempts and field errors; the bot check failing, expiring, not loading, showing a challenge and timing out after 15 seconds; no Cloudflare script on the confirmation page; cancel and reschedule from the emailed link, a time taken meanwhile, a booking changed in another tab, too late, past and a service that is gone; axe (WCAG 2.1 A and AA) on the home page and every main screen and error state; no sideways scrolling at 320 px; the headers that stop framing; the skip link and the error page; that a failed page leaves no query in the server's output (`e2e/support/stderr-record.cjs`).
+- **What is not covered.** The generic "something went wrong" alert has no test, because nothing in the app can be made to fail on demand. The real Cloudflare widget is not exercised. Axe finds only part of the accessibility problems. Keyboard use (Tab order, visible focus) was walked by script once, in step 9, and nothing checks it on every run. No screen reader has been used on the app: its wording and announcements still need that pass.
 
 To try one test: `pnpm test:e2e e2e/back.spec.ts`. After a failure, look in `test-results/` (screenshot, page snapshot and trace).
 

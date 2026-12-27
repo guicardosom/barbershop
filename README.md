@@ -1,8 +1,25 @@
 # Barbershop booking system
 
-A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers. The full plan is in [docs/plan.md](docs/plan.md).
+A portfolio project: customers book a haircut online in under a minute, and the shop never gets double-booked. It uses a made-up shop with one location and several barbers.
 
-**Status:** step 8 of 9 is done (owner management): staff sign in at `/staff/sign-in`, see each day, add walk-ins and request time off, and the owner approves it and manages barber logins, services, barbers, their hours and requests to erase a customer's details. The home page shows whether the shop is open, a guest can book at `/book` with a bot check and rate limits, and can cancel or reschedule by private link. Confirmation and reminder emails are queued and retried.
+**Live demo:** [barbershop-jet-ten.vercel.app](https://barbershop-jet-ten.vercel.app) · **Case study:** [docs/case-study.md](docs/case-study.md)
+
+**Status:** version 1 is complete, all 9 steps of [the plan](docs/plan.md).
+
+| Home | Pick a time | Manage a booking |
+|------|-------------|------------------|
+| ![Home page](docs/screenshots/home.png) | ![Choosing a day and time](docs/screenshots/book-time.png) | ![A customer's booking](docs/screenshots/manage.png) |
+
+| Confirmation | A barber's day | Weekly hours |
+|--------------|----------------|--------------|
+| ![Booking confirmation](docs/screenshots/confirmation.png) | ![Day view](docs/screenshots/staff-day.png) | ![Owner editing hours](docs/screenshots/owner-hours.png) |
+
+## What it does
+
+- **Customers** book without an account, then cancel or reschedule by a private link until 2 hours before.
+- **Barbers** see their day, add walk-ins, request time off and mark visits done or no-show.
+- **The owner** approves time off and manages services, barbers, hours and logins.
+- **The database** refuses two overlapping bookings for one barber, even when requests arrive together.
 
 ## Documentation
 
@@ -16,6 +33,7 @@ Each fact lives in one document. Read them in this order:
 | [docs/deploy.md](docs/deploy.md) | Releases, environment variables, Turnstile setup, logs and private links |
 | [docs/testing.md](docs/testing.md) | How to run and understand the tests |
 | [docs/brand.md](docs/brand.md) | The shop's details and the design files |
+| [docs/case-study.md](docs/case-study.md) | The problem, the main design choices and the limits |
 
 `decisions.md` and `architecture.md` are updated in the same pull request as the change they describe.
 
@@ -55,14 +73,18 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 
    Then follow [Database roles](docs/deploy.md#database-roles) so the app uses its limited login.
 
-   Also set the three values `.env.example` explains: `MANAGE_TOKEN_SECRET` and `RATE_LIMIT_SECRET` (each a new random key, with the command in the file) and Cloudflare's public test keys for the bot check. Without `RATE_LIMIT_SECRET` every booking and slot lookup fails.
+   Also set the values `.env.example` explains: `MANAGE_TOKEN_SECRET`, `RATE_LIMIT_SECRET` and `BETTER_AUTH_SECRET` (each a new random key, with the command in the file) and Cloudflare's public test keys for the bot check. Without `RATE_LIMIT_SECRET` every booking and slot lookup fails.
 
    `.env.local` is git-ignored. Never commit it.
 
-5. Install the browser that the end-to-end tests use (once):
+5. Set up the database. Check the host that `db:target` prints before migrating:
 
    ```powershell
-   pnpm exec playwright install chromium
+   pnpm db:target
+   pnpm db:migrate
+   pnpm db:app-login   # then put the login it prints in DATABASE_URL
+   pnpm db:seed
+   pnpm staff:owner    # the owner's account, for /staff/sign-in
    ```
 
 6. Start the app:
@@ -71,8 +93,13 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
    pnpm dev
    ```
 
-   Open http://localhost:3000. You should see "The app is running." The booking flow is at http://localhost:3000/book.
-   Open http://localhost:3000/api/health. You should see `{"status":"ok","database":"up",...}`.
+   Open http://localhost:3000 for the home page. http://localhost:3000/api/health should show `{"status":"ok","database":"up",...}`.
+
+7. To run the end-to-end tests, install their browser once:
+
+   ```powershell
+   pnpm exec playwright install chromium
+   ```
 
 ## Commands
 
@@ -89,6 +116,8 @@ You need Node.js 26 or newer, Git, and a free [Neon](https://neon.tech) project.
 | `pnpm db:migrate` | Apply migrations to the database |
 | `pnpm db:target` | Show which database host `db:migrate` would change |
 | `pnpm db:app-login` | Create the app's limited database login (see [docs/deploy.md](docs/deploy.md)) |
+| `pnpm db:seed` | Add the made-up shop's services, barbers and hours |
+| `pnpm staff:owner` | Create the owner's account (`--reset` for a new password) |
 
 ## Database changes
 

@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
-import { useFocusOn, useReady } from "../../client-parts";
-import { reassignAction } from "../../schedule-actions";
-import { Actions, BackLink, Facts, Screen, Title } from "../../staff-parts";
+import { useFocusOn, useReady } from "../../_components/client-parts";
+import { reassignAction } from "../../_actions/schedule-actions";
+import { Actions, BackLink, Facts, Screen, Title } from "../../_components/staff-parts";
 
 export function MoveForm({
   appointmentId,

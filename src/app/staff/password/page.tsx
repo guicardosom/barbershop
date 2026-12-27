@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireStaff } from "@/auth/require";
-import { Loading } from "../staff-parts";
+import { Loading } from "../_components/staff-parts";
 import { PasswordForm } from "./password-form";
 
 export const metadata: Metadata = {

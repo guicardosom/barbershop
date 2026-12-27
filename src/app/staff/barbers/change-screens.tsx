@@ -8,10 +8,10 @@ import type { Affected } from "@/booking/needs-barber";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ChevronLeftIcon } from "@/components/ui/icons";
-import { useFocusOn } from "../client-parts";
-import { Done } from "../owner-client-parts";
-import { BookingCard, SaveFailed, WillBeOffered, emailedTitle, needTitle } from "../owner-parts";
-import { Actions, Screen, Title } from "../staff-parts";
+import { useFocusOn } from "../_components/client-parts";
+import { Done } from "../_components/owner-client-parts";
+import { BookingCard, SaveFailed, WillBeOffered, emailedTitle, needTitle } from "../_components/owner-parts";
+import { Actions, Screen, Title } from "../_components/staff-parts";
 
 export function ConfirmChange({
   barberName,

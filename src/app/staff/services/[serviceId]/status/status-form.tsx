@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClass } from "@/components/ui/button";
-import { useFocusOn } from "../../../client-parts";
-import { setServiceActiveAction } from "../../../owner-actions";
-import { Done, useSend } from "../../../owner-client-parts";
-import { Note, SaveFailed } from "../../../owner-parts";
-import { Actions, BackLink, Screen, Title } from "../../../staff-parts";
+import { useFocusOn } from "../../../_components/client-parts";
+import { setServiceActiveAction } from "../../../_actions/owner-actions";
+import { Done, useSend } from "../../../_components/owner-client-parts";
+import { Note, SaveFailed } from "../../../_components/owner-parts";
+import { Actions, BackLink, Screen, Title } from "../../../_components/staff-parts";
 
 type Service = { id: string; name: string; active: boolean; upcoming: number };
 

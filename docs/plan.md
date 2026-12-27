@@ -203,7 +203,9 @@ Done, with designs 14 to 16 (D-93 to D-98). A time off with times is one block, 
 
 Built: the rules in `src/owner/`, the screens in `src/app/staff/` (designs 17 and 18; the customer screens of design 19 were removed, D-103).
 
-### Step 9: Final polish
+### Step 9: Final polish (done)
 
 1. Check accessibility across the whole app (WCAG 2.1 AA).
 2. Finish the README, screenshots and case study.
+
+Done: the checks of D-74, at 320 px too; framing headers (D-104); an error page; the README and `docs/case-study.md`. Not done: a pass with a screen reader.

@@ -3,8 +3,8 @@ import { Suspense, type ReactNode } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { getDb } from "@/db";
 import { listServices } from "@/owner/services";
-import { ActiveMark } from "../../owner-parts";
-import { BackLink, Loading, Screen, Title } from "../../staff-parts";
+import { ActiveMark } from "../../_components/owner-parts";
+import { BackLink, Loading, Screen, Title } from "../../_components/staff-parts";
 import { WEEKDAYS, formatClock } from "../hours-text";
 import { loadBarber } from "../load-barber";
 

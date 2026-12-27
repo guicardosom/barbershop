@@ -8,9 +8,9 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { ErrorIcon } from "@/components/ui/icons";
 import { RadioCard } from "@/components/ui/radio-card";
-import { useFocusOn, useReady } from "../../client-parts";
-import { addWalkInAction } from "../../schedule-actions";
-import { Actions, BackLink, Screen, Title } from "../../staff-parts";
+import { useFocusOn, useReady } from "../../_components/client-parts";
+import { addWalkInAction } from "../../_actions/schedule-actions";
+import { Actions, BackLink, Screen, Title } from "../../_components/staff-parts";
 
 type Result = Awaited<ReturnType<typeof addWalkInAction>>;
 type Errors = { service?: string; time?: string; name?: string };

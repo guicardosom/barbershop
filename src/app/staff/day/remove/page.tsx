@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { formatDayHeading, formatTimeRange } from "@/booking/display";
-import { Loading } from "../../staff-parts";
+import { Loading } from "../../_components/staff-parts";
 import { dayHref, loadDay, param, type Search } from "../load";
 import { RemoveForm } from "./remove-form";
 

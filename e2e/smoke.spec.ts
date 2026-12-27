@@ -16,3 +16,15 @@ test("home page shows the status and leads to booking", async ({ page }) => {
     "/book",
   );
 });
+
+test("no page can be framed, and private pages keep their own headers too", async ({ request }) => {
+  const home = (await request.get("/")).headers();
+  expect(home["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect(home["x-frame-options"]).toBe("DENY");
+  expect(home["x-content-type-options"]).toBe("nosniff");
+  expect(home["x-powered-by"]).toBeUndefined();
+
+  const staff = (await request.get("/staff/sign-in")).headers();
+  expect(staff["x-frame-options"]).toBe("DENY");
+  expect(staff["referrer-policy"]).toBe("no-referrer");
+});
